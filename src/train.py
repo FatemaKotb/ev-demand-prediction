@@ -5,8 +5,11 @@ For each feature set and model:
 2. keep the one with the lowest validation RMSE,
 3. refit it on training + validation, then predict the test set once.
 """
+import json
 import logging
 import time
+import zlib
+from datetime import datetime
 
 import pandas as pd
 from pyspark.ml import Pipeline, PipelineModel
@@ -19,9 +22,10 @@ from pyspark.ml.tuning import ParamGridBuilder
 from pyspark.sql import DataFrame, SparkSession, functions as F
 from xgboost.spark import SparkXGBRegressor
 
-from src import config, features, report
+from src import checkpoints, config, features, report
 
 BASELINES = ["Mean baseline", "Past average baseline"]
+BASELINE = "Baselines"
 STACK = "Stacking"
 # XGBoost logs every fit by default, and warns about the GPU in local mode.
 logging.getLogger("XGBoost-PySpark").setLevel(logging.ERROR)
@@ -104,12 +108,12 @@ def tune(estimator, grid: list, train: DataFrame, validation: DataFrame):
     return best
 
 
-def predict(model, data: DataFrame, keep=()) -> DataFrame:
+def predict(model, data: DataFrame) -> DataFrame:
     """Predict, and replace impossible negative energy with 0."""
     return (
         model.transform(data)
         .withColumn("prediction", F.greatest(F.col("prediction").cast("double"), F.lit(0.0)))
-        .select(*KEYS, "prediction", *keep)
+        .select(*KEYS, "prediction")
     )
 
 
@@ -134,7 +138,7 @@ def baselines(train: DataFrame, validation: DataFrame, test: DataFrame) -> list[
     ]
 
 
-def importance(model, feature_set: str, name: str, data: DataFrame) -> pd.DataFrame:
+def importance(model, name: str, data: DataFrame) -> dict:
     """Importance per original input: tree importance, or absolute coefficient.
 
     The inputs are scaled, so the coefficients can be compared. The parts of an
@@ -152,40 +156,97 @@ def importance(model, feature_set: str, name: str, data: DataFrame) -> pd.DataFr
     originals = [names[i].split("_vector_")[0].removesuffix("_filled") for i in range(len(values))]
     table = pd.DataFrame({"input": originals, "importance": values}).groupby("input", as_index=False).sum()
     total = table["importance"].sum()
-    table["importance"] = table["importance"] / total if total else 0.0
-    table.insert(0, "model", name)
-    table.insert(0, "feature_set", feature_set)
-    return table
+    return {row.input: float(row.importance / total) if total else 0.0 for row in table.itertuples()}
 
 
 def stack(on_validation: dict, on_test: dict):
     """Learn how much to trust each model from validation, then apply it to test."""
-    def side_by_side(parts: dict) -> DataFrame:
-        names = list(parts)
-        joined = None
-        for i, name in enumerate(names):
-            part = parts[name].withColumnRenamed("prediction", f"p{i}")
-            joined = part if joined is None else joined.join(part.select("SessionID", f"p{i}"), "SessionID")
-        return VectorAssembler(
-            inputCols=[f"p{i}" for i in range(len(names))], outputCol="features").transform(joined)
+    columns = [f"p{i}" for i in range(len(on_validation))]
 
-    blender = LinearRegression(featuresCol="features", labelCol=config.TARGET, regParam=1.0)
-    model = blender.fit(side_by_side(on_validation))
+    def side_by_side(parts: dict) -> DataFrame:
+        joined = None
+        for column, part in zip(columns, parts.values()):
+            part = part.withColumnRenamed("prediction", column)
+            joined = part if joined is None else joined.join(part.select("SessionID", column), "SessionID")
+        return joined
+
+    model = Pipeline(stages=[
+        VectorAssembler(inputCols=columns, outputCol="features"),
+        # Every input is already in kWh. Standardizing would blow up a model whose
+        # predictions are almost constant.
+        LinearRegression(featuresCol="features", labelCol=config.TARGET, regParam=1.0,
+                         standardization=False),
+    ]).fit(side_by_side(on_validation))
     return predict(model, side_by_side(on_test)), model
 
 
-def run(spark: SparkSession, max_rows=config.MAX_ROWS, log=print) -> pd.DataFrame:
-    """Run all experiments, save the predictions and return the chosen parameters."""
-    quick = max_rows is not None
-    train, validation, test = (part.cache() for part in features.load_splits(spark))
-    log(f"XGBoost runs on: {config.DEVICE}")
-    log(f"train {train.count():,} | validation {validation.count():,} | test {test.count():,}")
+def run_id(spark: SparkSession, max_rows) -> str:
+    """Name of a run. It changes with the rows, the data or the model settings.
 
-    predictions = baselines(train, validation, test)
-    chosen, importances = [], []
-    best = (float("inf"), None, None, None)
+    Finished models are only reused when all three are the same.
+    """
+    data = [
+        list(part.agg(F.count("*"), F.bit_xor(F.xxhash64("SessionID", "Demand", "cluster"))).first())
+        for part in features.load_splits(spark)
+    ]
+    settings = {
+        name: [
+            {p.name: v for p, v in estimator.extractParamMap().items()
+             if p.name != "device" and isinstance(v, (int, float, str))},
+            [{p.name: v for p, v in params.items()} for params in grid],
+        ]
+        for name, (estimator, grid) in make_models(max_rows is not None).items()
+    }
+    code = zlib.crc32(json.dumps([data, settings, features.FEATURE_SETS], sort_keys=True).encode())
+    return f"{'all' if max_rows is None else max_rows}_rows_{code:08x}"
 
-    for feature_set in features.FEATURE_SETS:
+
+def save_model(run: str, feature_set: str, name: str, parts: list[DataFrame], model=None, **details) -> None:
+    """Save the predictions, then the model, then the record that marks it finished."""
+    together = parts[0]
+    for part in parts[1:]:
+        together = together.unionByName(part)
+    together.coalesce(1).write.mode("overwrite").parquet(
+        checkpoints.predictions_path(run, feature_set, name))
+    if model is not None:
+        model.write().overwrite().save(checkpoints.model_path(run, feature_set, name))
+    checkpoints.save(run, {
+        "feature_set": feature_set, "model": name, **details,
+        "finished": datetime.now().isoformat(timespec="microseconds"),
+    })
+
+
+def update_tables(run: str) -> pd.DataFrame:
+    """Rewrite the parameter and importance tables from every finished model."""
+    records = [r for r in checkpoints.finished(run) if r["model"] != BASELINE]
+    importances = [
+        {"feature_set": r["feature_set"], "model": r["model"], "input": name, "importance": value}
+        for r in records for name, value in r["importance"].items()
+    ]
+    report.save_table(pd.DataFrame(importances), "importance")
+    columns = ["feature_set", "model", "parameters", "seconds"]
+    return report.save_table(pd.DataFrame(records, columns=columns), "chosen_parameters")
+
+
+def run_experiment(spark: SparkSession, feature_set: str, max_rows=config.MAX_ROWS,
+                   log=report.log) -> pd.DataFrame:
+    """Train every model with one feature set, and save each one as soon as it is done.
+
+    Models that are already finished are skipped, so after an interruption the
+    same call continues where it stopped. Returns the parameters chosen so far.
+    """
+    run = run_id(spark, max_rows)
+    train, validation, test = features.load_splits(spark)
+    if not checkpoints.find(run, "Baseline", BASELINE):
+        save_model(run, "Baseline", BASELINE, baselines(train, validation, test))
+
+    models = make_models(max_rows is not None)
+    todo = [name for name in models if not checkpoints.find(run, feature_set, name)]
+    for name in models:
+        if name not in todo:
+            log(f"{feature_set:<28} {name:<18} already finished, skipped")
+
+    if todo:
         preprocessor = make_preprocessor(train, feature_set).fit(train)
         ready = {
             name: preprocessor.transform(part)
@@ -195,50 +256,51 @@ def run(spark: SparkSession, max_rows=config.MAX_ROWS, log=print) -> pd.DataFram
         }
         both = ready["train"].unionByName(ready["validation"]).coalesce(config.PARTITIONS).cache()
         both.count()
-        on_validation, on_test = {}, {}
-
-        for name, (estimator, grid) in make_models(quick).items():
+        for name in todo:
             start = time.time()
+            estimator, grid = models[name]
             model, params, error = tune(estimator, grid, ready["train"], ready["validation"])
             final = fit_model(estimator, both, params)
-            on_validation[name] = predict(model, ready["validation"]).cache()
-            on_test[name] = predict(final, ready["test"]).cache()
-            predictions += [
-                label(predict(model, ready["train"]), feature_set, name, "train"),
-                label(on_validation[name], feature_set, name, "validation"),
-                label(on_test[name], feature_set, name, "test"),
-            ]
-            importances.append(importance(final, feature_set, name, ready["train"]))
-            seconds = time.time() - start
-            chosen.append({
-                "feature_set": feature_set, "model": name,
-                "parameters": ", ".join(f"{p.name}={v}" for p, v in params.items()),
-                "seconds": round(seconds, 1),
-            })
-            log(f"{feature_set:<28} {name:<18} validation RMSE {error:6.2f}  ({seconds:.0f}s)")
-            if error < best[0]:
-                best = (error, feature_set, name, PipelineModel(stages=[*preprocessor.stages, final]))
-
-        stacked, blender = stack(on_validation, on_test)
-        predictions.append(label(stacked, feature_set, STACK, "test"))
-        weights = ", ".join(f"{n}={w:.2f}" for n, w in zip(on_validation, blender.coefficients))
-        chosen.append({"feature_set": feature_set, "model": STACK, "parameters": weights, "seconds": None})
-
-        # Save now, then free the memory before the next feature set.
-        save_predictions(predictions, first=feature_set == next(iter(features.FEATURE_SETS)))
-        predictions = []
-        for cached in (*ready.values(), both, *on_validation.values(), *on_test.values()):
+            table = importance(final, name, ready["train"])
+            seconds = round(time.time() - start, 1)
+            save_model(
+                run, feature_set, name,
+                [label(predict(model, ready["train"]), feature_set, name, "train"),
+                 label(predict(model, ready["validation"]), feature_set, name, "validation"),
+                 label(predict(final, ready["test"]), feature_set, name, "test")],
+                PipelineModel(stages=[*preprocessor.stages, final]),
+                parameters=", ".join(f"{p.name}={v}" for p, v in params.items()),
+                validation_rmse=error, seconds=seconds, importance=table,
+            )
+            update_tables(run)
+            log(f"{feature_set:<28} {name:<18} validation RMSE {error:6.2f}  ({seconds:.0f}s, saved)")
+        for cached in (*ready.values(), both):
             cached.unpersist()
 
-    log(f"Best on validation: {best[2]} with {best[1]}")
-    best[3].write().overwrite().save(f"{config.MODELS}/best")
-    report.save_table(pd.concat(importances), "importance")
-    return report.save_table(pd.DataFrame(chosen), "chosen_parameters")
+    if todo or not checkpoints.find(run, feature_set, STACK):
+        saved = {name: spark.read.parquet(checkpoints.predictions_path(run, feature_set, name))
+                 for name in models}
+        by_split = {
+            split: {name: part.filter(F.col("split") == split).select(*KEYS, "prediction")
+                    for name, part in saved.items()}
+            for split in ("validation", "test")
+        }
+        stacked, blender = stack(by_split["validation"], by_split["test"])
+        weights = blender.stages[-1].coefficients
+        save_model(
+            run, feature_set, STACK, [label(stacked, feature_set, STACK, "test")], blender,
+            parameters=", ".join(f"{n}={w:.2f}" for n, w in zip(models, weights)),
+            seconds=None, importance={},
+        )
+        log(f"{feature_set:<28} {STACK:<18} saved")
+
+    chosen = update_tables(run)
+    chosen = chosen[chosen["feature_set"] == feature_set]
+    return chosen.drop(columns="feature_set").set_index("model")
 
 
-def save_predictions(parts: list[DataFrame], first: bool) -> None:
-    together = parts[0]
-    for part in parts[1:]:
-        together = together.unionByName(part)
-    mode = "overwrite" if first else "append"
-    together.coalesce(2).write.mode(mode).parquet(f"{config.PROCESSED}/predictions")
+def run(spark: SparkSession, max_rows=config.MAX_ROWS) -> None:
+    """Run every experiment."""
+    report.log(f"XGBoost runs on: {config.DEVICE}")
+    for feature_set in features.FEATURE_SETS:
+        run_experiment(spark, feature_set, max_rows)

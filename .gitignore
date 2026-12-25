@@ -227,6 +227,8 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/
 results/models/
+results/checkpoints/
+results/run_log.txt
 __pycache__/
 .ipynb_checkpoints/
 spark-warehouse/

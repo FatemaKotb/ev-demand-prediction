@@ -32,6 +32,14 @@ SECTIONS = {
 }
 
 
+def log(message: str) -> None:
+    """Print a message and add it to results/run_log.txt."""
+    print(message, flush=True)
+    config.RESULTS.mkdir(parents=True, exist_ok=True)
+    with (config.RESULTS / "run_log.txt").open("a", encoding="utf-8") as file:
+        file.write(f"{datetime.now():%Y-%m-%d %H:%M:%S}  {message}\n")
+
+
 def save_table(table: pd.DataFrame, name: str) -> pd.DataFrame:
     """Save one table in results/tables and return it unchanged."""
     TABLES.mkdir(parents=True, exist_ok=True)
@@ -51,7 +59,10 @@ def write_report(max_rows) -> str:
         path = TABLES / f"{name}.csv"
         if not path.exists():
             continue
-        table = pd.read_csv(path)
+        try:
+            table = pd.read_csv(path)
+        except pd.errors.EmptyDataError:
+            table = pd.DataFrame()
         body = "(empty in this run)" if table.empty else table.round(4).to_string(index=False, na_rep="-")
         parts.append(f"{title}\n{'-' * len(title)}\n{body}")
     text = "\n\n".join(parts) + "\n"

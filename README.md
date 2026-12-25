@@ -57,11 +57,14 @@ All results are saved as text files, together with the figures:
 - `results/tables`: each table as a CSV, including the numbers behind every figure.
 - `results/metrics.csv`: the scores of every run so far.
 - `results/figures`: the figures.
+- `results/run_log.txt`: the progress of every run.
 - `results/literature.csv`: the published results used for comparison.
+
+Each model is saved as soon as it finishes, in `results/models`, with its predictions. If a run stops halfway, running it again skips the finished models. They are only reused when the rows, the data and the model settings are the same. Deleting `results/checkpoints` trains everything again.
 
 ## Run on Kaggle
 
-`notebooks/kaggle_run.ipynb` clones this repo, runs `main.py` and saves the results as one zip. Its first cell lists what it needs. XGBoost trains on the GPU when there is one, and Spark's own models use the CPU.
+`notebooks/kaggle_run.ipynb` clones this repo, runs every stage in its own cell and saves the results as one zip. Its first cell lists what it needs. XGBoost trains on the GPU when there is one, and Spark's own models use the CPU.
 
 ## Run on a cluster
 

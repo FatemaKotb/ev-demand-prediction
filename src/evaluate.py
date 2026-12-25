@@ -6,16 +6,22 @@ import numpy as np
 import pandas as pd
 from pyspark.sql import DataFrame, SparkSession, functions as F
 
-from src import config, plots, report
+from src import checkpoints, config, plots, report
 from src.features import FEATURE_SETS
-from src.train import BASELINES, STACK
+from src.train import BASELINES, STACK, run_id
 
 MODEL_ORDER = ["Linear Regression", "Regression Tree", "Random Forest",
                "Gradient Boosting", "XGBoost", STACK]
 
 
-def load_predictions(spark: SparkSession) -> DataFrame:
-    return spark.read.parquet(f"{config.PROCESSED}/predictions")
+def load_predictions(spark: SparkSession, max_rows=config.MAX_ROWS) -> DataFrame:
+    """Predictions of every model that is finished so far."""
+    run = run_id(spark, max_rows)
+    paths = [checkpoints.predictions_path(run, r["feature_set"], r["model"])
+             for r in checkpoints.finished(run)]
+    if not paths:
+        raise FileNotFoundError("No finished models for this run size. Stage 4 has to run first.")
+    return spark.read.parquet(*paths)
 
 
 def score(predictions: DataFrame, by=("feature_set", "model", "split")) -> pd.DataFrame:
@@ -50,10 +56,21 @@ def pick(data, winner: pd.Series, split: str = "test"):
                 & (data["model"] == winner["model"]) & (data["split"] == split)]
 
 
+def experiment_table(spark: SparkSession, feature_set: str, max_rows=config.MAX_ROWS) -> pd.DataFrame:
+    """Validation scores of one experiment, next to the training error."""
+    predictions = load_predictions(spark, max_rows)
+    scores = score(predictions.filter(F.col("feature_set") == feature_set))
+    train = scores[scores["split"] == "train"].set_index("model")["rmse"]
+    table = scores[scores["split"] == "validation"][["model", "rmse", "mae", "r2"]]
+    table.insert(1, "train rmse", table["model"].map(train))
+    return table.rename(columns={"rmse": "validation rmse", "mae": "validation mae", "r2": "validation r2"}).set_index("model")
+
+
 def test_table(scores: pd.DataFrame, metric: str = "rmse") -> pd.DataFrame:
     """Models as rows and feature sets as columns, on the test set."""
     test = scores[(scores["split"] == "test") & ~scores["model"].isin(BASELINES)]
-    return test.pivot(index="model", columns="feature_set", values=metric).loc[MODEL_ORDER]
+    table = test.pivot(index="model", columns="feature_set", values=metric)
+    return table.reindex([name for name in MODEL_ORDER if name in table.index])
 
 
 def overfitting(scores: pd.DataFrame) -> pd.DataFrame:
@@ -102,7 +119,9 @@ def plot_models(scores: pd.DataFrame):
     baseline = scores[(scores["split"] == "test") & (scores["model"] == BASELINES[1])]["rmse"].iloc[0]
     rows = np.arange(len(table))[::-1]
     fig, ax = plt.subplots(figsize=(7.5, 3.8))
-    for i, name in enumerate(table.columns):
+    for i, name in enumerate(FEATURE_SETS):
+        if name not in table:
+            continue
         ax.scatter(table[name], rows + (1.5 - i) * 0.17, s=60, color=plots.COLORS[i], label=name, zorder=3)
     ax.axvline(baseline, color=plots.MUTED, linewidth=1, linestyle="--", label="Past average baseline")
     ax.set_yticks(rows, table.index)
@@ -148,7 +167,7 @@ def save_predictions(predictions: DataFrame, winner: pd.Series) -> None:
 
 def run(spark: SparkSession, max_rows=config.MAX_ROWS) -> dict:
     """Run the whole stage. Returns the tables that the notebook shows."""
-    predictions = load_predictions(spark).cache()
+    predictions = load_predictions(spark, max_rows).cache()
     scores = score(predictions)
     winner = best_model(scores)
     log_metrics(scores, max_rows)

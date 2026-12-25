@@ -9,7 +9,7 @@ DATA_DIR = os.environ.get("EV_DATA_DIR", str(ROOT / "data"))
 RAW_CSV = f"{DATA_DIR}/raw/ChargingRecords.csv"
 PROCESSED = f"{DATA_DIR}/processed"
 
-RESULTS = ROOT / "results"
+RESULTS = Path(os.environ.get("EV_RESULTS_DIR", ROOT / "results"))
 MODELS = f"{DATA_DIR}/models" if "EV_DATA_DIR" in os.environ else str(RESULTS / "models")
 FIGURES = RESULTS / "figures"
 
