@@ -19,12 +19,12 @@ from pyspark.ml.tuning import ParamGridBuilder
 from pyspark.sql import DataFrame, SparkSession, functions as F
 from xgboost.spark import SparkXGBRegressor
 
-from src import config, features
+from src import config, features, report
 
 BASELINES = ["Mean baseline", "Past average baseline"]
 STACK = "Stacking"
-# XGBoost logs every fit at INFO level by default.
-logging.getLogger("XGBoost-PySpark").setLevel(logging.WARNING)
+# XGBoost logs every fit by default, and warns about the GPU in local mode.
+logging.getLogger("XGBoost-PySpark").setLevel(logging.ERROR)
 
 KEYS = ["SessionID", "Demand", "has_history", "cluster"]
 
@@ -40,6 +40,7 @@ def make_models(quick: bool) -> dict:
     boosting = GBTRegressor(**seeded, maxIter=5 if quick else 50)
     xgb = SparkXGBRegressor(
         features_col="features", label_col=config.TARGET, num_workers=1,
+        device=config.DEVICE,
         random_state=config.SEED, n_estimators=20 if quick else 300,
         subsample=0.8, colsample_bytree=0.8,
         verbosity=0, verbose=False,
@@ -177,6 +178,7 @@ def run(spark: SparkSession, max_rows=config.MAX_ROWS, log=print) -> pd.DataFram
     """Run all experiments, save the predictions and return the chosen parameters."""
     quick = max_rows is not None
     train, validation, test = (part.cache() for part in features.load_splits(spark))
+    log(f"XGBoost runs on: {config.DEVICE}")
     log(f"train {train.count():,} | validation {validation.count():,} | test {test.count():,}")
 
     predictions = baselines(train, validation, test)
@@ -187,10 +189,11 @@ def run(spark: SparkSession, max_rows=config.MAX_ROWS, log=print) -> pd.DataFram
         preprocessor = make_preprocessor(train, feature_set).fit(train)
         ready = {
             name: preprocessor.transform(part)
-            .select(*KEYS, "raw_features", "features").coalesce(2).cache()
+            .select(*KEYS, "raw_features", "features")
+            .repartition(config.PARTITIONS, "SessionID").sortWithinPartitions("SessionID").cache()
             for name, part in (("train", train), ("validation", validation), ("test", test))
         }
-        both = ready["train"].unionByName(ready["validation"]).coalesce(2).cache()
+        both = ready["train"].unionByName(ready["validation"]).coalesce(config.PARTITIONS).cache()
         both.count()
         on_validation, on_test = {}, {}
 
@@ -229,11 +232,8 @@ def run(spark: SparkSession, max_rows=config.MAX_ROWS, log=print) -> pd.DataFram
 
     log(f"Best on validation: {best[2]} with {best[1]}")
     best[3].write().overwrite().save(f"{config.MODELS}/best")
-    config.RESULTS.mkdir(parents=True, exist_ok=True)
-    pd.concat(importances).to_csv(config.RESULTS / "importance.csv", index=False)
-    chosen = pd.DataFrame(chosen)
-    chosen.to_csv(config.RESULTS / "chosen_parameters.csv", index=False)
-    return chosen
+    report.save_table(pd.concat(importances), "importance")
+    return report.save_table(pd.DataFrame(chosen), "chosen_parameters")
 
 
 def save_predictions(parts: list[DataFrame], first: bool) -> None:

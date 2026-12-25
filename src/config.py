@@ -15,6 +15,12 @@ FIGURES = RESULTS / "figures"
 
 SEED = 42
 
+# XGBoost can train on an NVIDIA GPU: set EV_DEVICE=cuda. Spark's models use the CPU.
+DEVICE = os.environ.get("EV_DEVICE", "cpu")
+
+# Pieces that the training data is cut into, so up to 4 CPU cores work at once.
+PARTITIONS = 4
+
 # Total rows used in one run, before the train/validation/test split.
 # Small number = quick end-to-end check. None = full dataset.
 MAX_ROWS = 50

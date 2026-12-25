@@ -1,7 +1,8 @@
 """Stage 1: load the sessions, clean them, drop unknown users, limit the rows."""
+import pandas as pd
 from pyspark.sql import DataFrame, SparkSession, functions as F
 
-from src import config
+from src import config, report
 
 REQUIRED = [
     "UserID", "ChargerID", "ChargerCompany", "Location", "ChargerType",
@@ -100,4 +101,5 @@ def run(spark: SparkSession, path: str = config.RAW_CSV, max_rows=config.MAX_ROW
     limited.write.mode("overwrite").parquet(f"{config.PROCESSED}/clean")
     saved = spark.read.parquet(f"{config.PROCESSED}/clean")
     steps["used in this run"] = saved.count()
+    report.save_table(pd.DataFrame(steps.items(), columns=["step", "rows"]), "rows_per_step")
     return saved, steps

@@ -12,7 +12,7 @@ from pyspark.ml.evaluation import ClusteringEvaluator
 from pyspark.ml.feature import StandardScaler, VectorAssembler
 from pyspark.sql import DataFrame, SparkSession, Window, functions as F
 
-from src import config, plots
+from src import config, plots, report
 
 BASIC_NUMERIC = ["hour_sin", "hour_cos", "is_weekend", "ChargerCapacity"]
 BASIC_CATEGORICAL = ["Location", "ChargerType", "ChargerCompany", "ChargerACDC", "weekday"]
@@ -198,6 +198,19 @@ def load_splits(spark: SparkSession):
     return tuple(spark.read.parquet(f"{config.PROCESSED}/{n}") for n in ("train", "validation", "test"))
 
 
+def describe_splits(spark: SparkSession) -> pd.DataFrame:
+    """Sessions, users and dates of each saved split."""
+    rows = []
+    for name, part in zip(("train", "validation", "test"), load_splits(spark)):
+        facts = part.agg(
+            F.count("*").alias("sessions"), F.countDistinct("UserID").alias("users"),
+            F.date_format(F.min("StartDatetime"), "yyyy-MM-dd").alias("first"),
+            F.date_format(F.max("StartDatetime"), "yyyy-MM-dd").alias("last"),
+        ).first()
+        rows.append({"split": name, **facts.asDict()})
+    return pd.DataFrame(rows)
+
+
 def run(df: DataFrame) -> dict:
     """Run the whole stage, save the three splits and return what to report."""
     data = build(df).cache()
@@ -205,14 +218,14 @@ def run(df: DataFrame) -> dict:
     scores, best_k, groups = choose_k(user_profiles(train))
     groups = groups.cache()
     save_splits(*(add_cluster(part, groups) for part in (train, validation, test)))
+    report.save_table(describe_splits(df.sparkSession), "split_sizes")
     if best_k:
         plot_k(scores, best_k)
     else:
         print("Too few users to form groups in this run, so the cluster input is empty.")
     clusters = describe_clusters(groups)
-    config.RESULTS.mkdir(parents=True, exist_ok=True)
-    scores.to_csv(config.RESULTS / "choose_k.csv", index=False)
-    clusters.to_csv(config.RESULTS / "clusters.csv", index=False)
+    report.save_table(scores, "choose_k")
+    report.save_table(clusters, "clusters")
     groups.unpersist()
     data.unpersist()
     return {"k_scores": scores, "best_k": best_k, "clusters": clusters}

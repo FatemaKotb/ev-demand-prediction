@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from pyspark.sql import DataFrame, SparkSession, functions as F
 
-from src import config, plots
+from src import config, plots, report
 from src.features import FEATURE_SETS
 from src.train import BASELINES, STACK
 
@@ -125,7 +125,7 @@ def plot_predictions(predictions: DataFrame, winner: pd.Series, sample: int = 30
 
 def plot_importance(winner: pd.Series, top: int = 12):
     """What the winning model relies on most."""
-    table = pd.read_csv(config.RESULTS / "importance.csv")
+    table = pd.read_csv(report.TABLES / "importance.csv")
     chosen = table[(table["feature_set"] == winner["feature_set"]) & (table["model"] == winner["model"])]
     chosen = chosen.nlargest(top, "importance").iloc[::-1]
     fig, ax = plt.subplots(figsize=(6.5, 3.8))
@@ -135,6 +135,13 @@ def plot_importance(winner: pd.Series, top: int = 12):
     return plots.save(fig, "input_importance")
 
 
+def save_predictions(predictions: DataFrame, winner: pd.Series) -> None:
+    """The best model's prediction for every test session."""
+    columns = ["SessionID", "Demand", "prediction", "has_history", "cluster"]
+    table = pick(predictions, winner).select(*columns).orderBy("SessionID").toPandas()
+    report.save_table(table.round(3), "best_model_predictions")
+
+
 def run(spark: SparkSession, max_rows=config.MAX_ROWS) -> dict:
     """Run the whole stage. Returns the tables that the notebook shows."""
     predictions = load_predictions(spark).cache()
@@ -142,10 +149,18 @@ def run(spark: SparkSession, max_rows=config.MAX_ROWS) -> dict:
     winner = best_model(scores)
     log_metrics(scores, max_rows)
     comparison = compare_literature(scores, winner)
-    comparison.round(3).to_csv(config.RESULTS / "literature_comparison.csv", index=False)
     plot_models(scores)
     plot_predictions(predictions, winner)
     plot_importance(winner)
     history = score_by_history(predictions, winner)
+    save_predictions(predictions, winner)
+    report.save_table(scores, "scores")
+    for metric in ("rmse", "mae", "r2"):
+        report.save_table(test_table(scores, metric).reset_index(), f"test_{metric}")
+    report.save_table(overfitting(scores).reset_index(), "overfitting")
+    report.save_table(pick(scores, winner), "best_model")
+    report.save_table(history, "best_model_by_history")
+    report.save_table(comparison, "literature_comparison")
+    report.write_report(max_rows)
     predictions.unpersist()
     return {"scores": scores, "winner": winner, "comparison": comparison, "by_history": history}

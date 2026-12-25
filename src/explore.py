@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from pyspark.sql import DataFrame, functions as F
 
-from src import plots
+from src import plots, report
 
 
 def summary(df: DataFrame) -> pd.Series:
@@ -40,6 +40,7 @@ def plot_demand(df: DataFrame, bin_kwh: int = 2):
         df.groupBy((F.floor(F.col("Demand") / bin_kwh) * bin_kwh).alias("kwh"))
         .count().orderBy("kwh").toPandas()
     )
+    report.save_table(bins, "demand_histogram")
     fig, ax = plt.subplots(figsize=(7, 3.4))
     ax.bar(bins["kwh"], bins["count"], width=bin_kwh * 0.9, align="edge", color=plots.COLORS[0])
     ax.set(title="Energy per session", xlabel="Energy (kWh)", ylabel="Sessions")
@@ -50,6 +51,7 @@ def plot_demand(df: DataFrame, bin_kwh: int = 2):
 def plot_demand_by_hour(df: DataFrame):
     """Mean energy and number of sessions by plug-in hour."""
     hours = demand_by(df, F.hour("StartDatetime").alias("hour")).sort_values("hour")
+    report.save_table(hours, "demand_by_hour")
     fig, axes = plt.subplots(1, 2, figsize=(9, 3.2), sharex=True)
     axes[0].plot(hours["hour"], hours["mean_kwh"], color=plots.COLORS[0])
     axes[0].set(title="Mean energy per session", xlabel="Plug-in hour", ylabel="kWh")
@@ -65,6 +67,7 @@ def plot_demand_by_hour(df: DataFrame):
 def plot_demand_by_location(df: DataFrame):
     """Mean energy by location type, with the number of sessions in the label."""
     places = demand_by(df, "Location").sort_values("mean_kwh")
+    report.save_table(places.iloc[::-1], "demand_by_location")
     labels = [f"{r.Location} ({r.sessions:,})" for r in places.itertuples()]
     fig, ax = plt.subplots(figsize=(7, 4.4))
     ax.barh(labels, places["mean_kwh"], height=0.7, color=plots.COLORS[0])
@@ -79,6 +82,7 @@ def plot_sessions_by_month(df: DataFrame):
         df.groupBy(F.date_format("StartDatetime", "yyyy-MM").alias("month"))
         .count().orderBy("month").toPandas()
     )
+    report.save_table(months, "sessions_by_month")
     fig, ax = plt.subplots(figsize=(7, 3.2))
     ax.bar(months["month"], months["count"], width=0.7, color=plots.COLORS[0])
     ax.set(title="Sessions per month", ylabel="Sessions")
@@ -88,9 +92,11 @@ def plot_sessions_by_month(df: DataFrame):
 
 
 def run(df: DataFrame) -> pd.Series:
-    """Draw every figure and return the summary."""
+    """Save every table and figure, and return the summary."""
     df = df.cache()
     facts = summary(df)
+    report.save_table(facts.rename_axis("fact").reset_index(), "data_summary")
+    report.save_table(demand_by(df, "ChargerType"), "demand_by_charger_type")
     for plot in (plot_demand, plot_demand_by_hour, plot_demand_by_location, plot_sessions_by_month):
         plot(df)
     df.unpersist()

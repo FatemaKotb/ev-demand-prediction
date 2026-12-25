@@ -51,7 +51,17 @@ python main.py --full             # the full dataset
 
 ## Results
 
-`results/metrics.csv` keeps the scores of every run. Figures are in `results/figures`, and published results are in `results/literature.csv`.
+Every result is saved as text, so it is easy to download:
+
+- `results/report.txt`: all tables of the last run in one readable file.
+- `results/tables`: each table as a CSV, including the numbers behind every figure.
+- `results/metrics.csv`: the scores of every run so far.
+- `results/figures`: the figures.
+- `results/literature.csv`: the published results used for comparison.
+
+## Run on Kaggle
+
+`notebooks/kaggle_run.ipynb` gets this repo from GitHub, runs `main.py` and saves the results as one zip. Its first cell lists the setup steps. With a GPU, XGBoost trains on it. Spark's own models use the CPU.
 
 ## Run on a cluster
 
