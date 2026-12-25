@@ -32,7 +32,7 @@ The notebooks take the number of rows from `MAX_ROWS` in `src/config.py`. The fi
 | `02_explore_data` | `src/explore.py` | Summary statistics and figures |
 | `03_build_features` | `src/features.py` | Time and history inputs, split by time, K-means user groups |
 | `04_train_models` | `src/train.py` | Tunes and trains every model |
-| `05_evaluate_compare` | `src/evaluate.py` | Scores, figures and the literature comparison |
+| `05_evaluate_compare` | `src/evaluate.py` | Scores and figures that compare the models |
 
 ## Method
 
@@ -56,9 +56,8 @@ All results are saved as text files, together with the figures:
 - `results/report.txt`: all tables of the last run in one readable file.
 - `results/tables`: each table as a CSV, including the numbers behind every figure under the same name.
 - `results/metrics.csv`: the scores of every run so far.
-- `results/figures`: 17 numbered figures. 1–7 describe the data, 8–9 the user groups, 10–13 the models, 14–16 the errors, and 17 the comparison with published papers.
+- `results/figures`: 16 numbered figures. 1–7 describe the data, 8–9 the user groups, 10–13 the models, and 14–16 the errors.
 - `results/run_log.txt`: the progress of every run.
-- `results/literature.csv`: the published results used for comparison.
 
 Each model is saved as soon as it finishes, in `results/models`, with its predictions. If a run stops halfway, running it again skips the finished models. They are only reused when the rows, the data and the model settings are the same. Deleting `results/checkpoints` trains everything again.
 

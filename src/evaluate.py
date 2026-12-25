@@ -1,4 +1,4 @@
-"""Stage 5: score the predictions, draw the results, compare with the literature."""
+"""Stage 5: score the predictions and draw the results."""
 from datetime import datetime
 
 import matplotlib.pyplot as plt
@@ -85,22 +85,6 @@ def score_by_history(predictions: DataFrame, winner: pd.Series) -> pd.DataFrame:
     """Test scores for users with and without earlier sessions."""
     chosen = pick(predictions, winner)
     return score(chosen, by=("feature_set", "model", "has_history"))
-
-
-def compare_literature(scores: pd.DataFrame, winner: pd.Series) -> pd.DataFrame:
-    """Published results next to the results of this project.
-
-    R2 is the fairest comparison, because errors in kWh depend on the dataset.
-    """
-    published = pd.read_csv(config.ROOT / "results" / "literature.csv")
-    test = scores[scores["split"] == "test"]
-    this_project = test[test["feature_set"] == winner["feature_set"]].rename(
-        columns={"mae": "mae_kwh", "rmse": "rmse_kwh"})
-    this_project = this_project.assign(
-        paper=f"This project ({winner['feature_set']})", data="South Korea", year=pd.NA)
-    columns = ["paper", "year", "data", "model", "r2", "mae_kwh", "rmse_kwh"]
-    return pd.concat([this_project[columns].astype({"year": object}),
-                      published[columns].astype({"year": object})], ignore_index=True)
 
 
 def log_metrics(scores: pd.DataFrame, max_rows) -> pd.DataFrame:
@@ -271,30 +255,6 @@ def plot_error_by_history(spark: SparkSession, predictions: DataFrame, winner: p
     return plots.save(fig, "16_error_by_history", errors[["model", "past_sessions", "sessions", "mae"]])
 
 
-def plot_literature(comparison: pd.DataFrame):
-    """Figure 17: R2 next to the published papers that report it."""
-    table = comparison.dropna(subset=["r2"]).copy()
-    table["own"] = table["paper"].str.startswith("This project")
-    table = table.sort_values(["own", "r2"], ascending=[False, False])
-    source = [
-        "This project" if r.own else f"{r.data} ({int(r.year)})" for r in table.itertuples()
-    ]
-    rows = np.arange(len(table))[::-1]
-    colors = [plots.PLAIN if own else plots.MUTED for own in table["own"]]
-    fig, ax = plt.subplots(figsize=plots.TALL)
-    ax.hlines(rows, 0, table["r2"], color=colors, linewidth=1.5, alpha=0.5)
-    ax.scatter(table["r2"], rows, s=55, color=colors, zorder=3)
-    for value, row in zip(table["r2"], rows):
-        ax.annotate(f"{value:.2f}", (value, row), xytext=(8 if value >= 0 else -8, 0), textcoords="offset points",
-                    ha="left" if value >= 0 else "right", va="center", fontsize=9, color=plots.MUTED)
-    ax.set_yticks(rows, [f"{m}, {s}" for m, s in zip(table["model"], source)], fontsize=9)
-    ax.axvline(0, color=plots.INK, linewidth=1)
-    ax.margins(x=0.12)
-    ax.set(title="R² compared with published papers", xlabel="R² on the test set (higher is better)")
-    ax.grid(axis="x")
-    return plots.save(fig, "17_literature", table[["paper", "year", "data", "model", "r2"]])
-
-
 def save_predictions(predictions: DataFrame, winner: pd.Series) -> None:
     """The best model's prediction for every test session."""
     columns = ["SessionID", "Demand", "prediction", "has_history", "cluster"]
@@ -308,7 +268,6 @@ def run(spark: SparkSession, max_rows=config.MAX_ROWS) -> dict:
     scores = score(predictions)
     winner = best_model(scores)
     log_metrics(scores, max_rows)
-    comparison = compare_literature(scores, winner)
     plot_models(scores)
     plot_cluster_effect(scores)
     plot_overfitting(scores)
@@ -316,7 +275,6 @@ def run(spark: SparkSession, max_rows=config.MAX_ROWS) -> dict:
     plot_predictions(predictions, winner)
     plot_error_by_size(predictions, winner)
     plot_error_by_history(spark, predictions, winner)
-    plot_literature(comparison)
     history = score_by_history(predictions, winner)
     save_predictions(predictions, winner)
     report.save_table(scores, "scores")
@@ -324,7 +282,6 @@ def run(spark: SparkSession, max_rows=config.MAX_ROWS) -> dict:
         report.save_table(test_table(scores, metric).reset_index(), f"test_{metric}")
     report.save_table(pick(scores, winner), "best_model")
     report.save_table(history, "best_model_by_history")
-    report.save_table(comparison, "literature_comparison")
     report.write_report(max_rows)
     predictions.unpersist()
-    return {"scores": scores, "winner": winner, "comparison": comparison, "by_history": history}
+    return {"scores": scores, "winner": winner, "by_history": history}

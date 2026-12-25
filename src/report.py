@@ -32,7 +32,6 @@ SECTIONS = {
     "13_input_importance": "Figure 13: input importance of the best model (%)",
     "15_error_by_session_size": "Figure 15: average error by session size (kWh)",
     "16_error_by_history": "Figure 16: test MAE by number of past sessions (kWh)",
-    "literature_comparison": "Comparison with published papers",
 }
 
 
