@@ -221,3 +221,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Data and generated files stay on your machine
+data/raw/*
+!data/raw/.gitkeep
+data/processed/
+results/models/
+__pycache__/
+.ipynb_checkpoints/
+spark-warehouse/
+metastore_db/
+derby.log
+.venv/
