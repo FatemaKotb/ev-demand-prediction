@@ -9,6 +9,7 @@ TABLES = config.RESULTS / "tables"
 
 # File name and title, in the order of the report.
 SECTIONS = {
+    "run_settings": "Run settings",
     "rows_per_step": "Rows left after each preparation step",
     "data_summary": "Data summary",
     "demand_by_charger_type": "Energy by charger type (1 = fast, 0 = slow)",
@@ -16,11 +17,13 @@ SECTIONS = {
     "03_energy_by_location": "Figure 3: energy by location (kWh)",
     "05_sessions_by_month": "Figure 5: sessions per month and split",
     "06_sessions_per_user": "Figure 6: sessions per user",
+    "07_history_and_energy": "Figure 7: correlation of a user's past average with the next session",
     "split_sizes": "Training, validation and test sets",
     "08_number_of_groups": "Figure 8: choosing the number of user groups",
     "clusters": "User groups",
     "09_group_habits": "Figure 9: habits of each group (standard deviations from the average user)",
     "chosen_parameters": "Chosen parameters (for stacking: the weight of each model)",
+    "tuning_trials": "Every parameter combination that was tried (validation RMSE in kWh)",
     "scores": "Scores of every model",
     "10_model_comparison": "Figure 10: test RMSE (kWh)",
     "test_mae": "Test MAE (kWh)",
@@ -30,6 +33,7 @@ SECTIONS = {
     "best_model": "Best model, chosen on validation",
     "best_model_by_history": "Best model on the test set, by whether the user has earlier sessions",
     "13_input_importance": "Figure 13: input importance of the best model (%)",
+    "linear_coefficients": "Linear Regression coefficients (kWh per unit and per standard deviation)",
     "15_error_by_session_size": "Figure 15: average error by session size (kWh)",
     "16_error_by_history": "Figure 16: test MAE by number of past sessions (kWh)",
 }

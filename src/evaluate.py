@@ -190,10 +190,10 @@ def plot_predictions(predictions: DataFrame, winner: pd.Series):
     """Figure 14: predicted against actual energy for every test session."""
     points = pick(predictions, winner).select("Demand", "prediction").toPandas()
     fig, ax = plt.subplots(figsize=plots.TALL)
-    numbers = plots.density(ax, points["Demand"], points["prediction"], float(points.max().max()))
+    plots.density(ax, points["Demand"], points["prediction"], float(points.max().max()))
     ax.set(title=f"Predicted and actual energy ({winner['model']}, test set)",
            xlabel="Actual energy (kWh)", ylabel="Predicted energy (kWh)")
-    return plots.save(fig, "14_predicted_and_actual", numbers)
+    return plots.save(fig, "14_predicted_and_actual")
 
 
 def plot_error_by_size(predictions: DataFrame, winner: pd.Series, bin_kwh: int = 10):
@@ -255,11 +255,20 @@ def plot_error_by_history(spark: SparkSession, predictions: DataFrame, winner: p
     return plots.save(fig, "16_error_by_history", errors[["model", "past_sessions", "sessions", "mae"]])
 
 
-def save_predictions(predictions: DataFrame, winner: pd.Series) -> None:
-    """The best model's prediction for every test session."""
-    columns = ["SessionID", "Demand", "prediction", "has_history", "cluster"]
-    table = pick(predictions, winner).select(*columns).orderBy("SessionID").toPandas()
-    report.save_table(table.round(3), "best_model_predictions")
+def save_predictions(spark: SparkSession, predictions: DataFrame) -> None:
+    """The prediction of every model for every test session, one column per model."""
+    names = [("Baseline", m) for m in BASELINES] + [(f, m) for f in FEATURE_SETS for m in MODEL_ORDER]
+    columns = {(f, m): m if f == "Baseline" else f"{f[0]} {m}" for f, m in names}
+    wide = predictions.filter("split = 'test'").groupBy("SessionID").agg(*[
+        F.round(F.max(F.when((F.col("feature_set") == f) & (F.col("model") == m), F.col("prediction"))), 3)
+        .alias(column) for (f, m), column in columns.items()
+    ])
+    sessions = load_splits(spark)[2].select(
+        "SessionID", "UserID", F.date_format("StartDatetime", "yyyy-MM-dd HH:mm:ss").alias("start"),
+        "cluster", F.col("past_sessions").cast("int").alias("past_sessions"),
+        F.col("Demand").alias("actual_kwh"))
+    table = sessions.join(wide, "SessionID").orderBy("start", "SessionID").drop("SessionID").toPandas()
+    report.save_table(table.dropna(axis=1, how="all"), "test_predictions")
 
 
 def run(spark: SparkSession, max_rows=config.MAX_ROWS) -> dict:
@@ -276,7 +285,7 @@ def run(spark: SparkSession, max_rows=config.MAX_ROWS) -> dict:
     plot_error_by_size(predictions, winner)
     plot_error_by_history(spark, predictions, winner)
     history = score_by_history(predictions, winner)
-    save_predictions(predictions, winner)
+    save_predictions(spark, predictions)
     report.save_table(scores, "scores")
     for metric in ("mae", "r2"):
         report.save_table(test_table(scores, metric).reset_index(), f"test_{metric}")

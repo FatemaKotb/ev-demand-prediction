@@ -54,25 +54,24 @@ plt.rcParams.update({
 })
 
 
-def save(fig, name: str, numbers: pd.DataFrame):
+def save(fig, name: str, numbers: pd.DataFrame | None = None):
     """Save a figure and the numbers behind it. Returns it for the notebook."""
     config.FIGURES.mkdir(parents=True, exist_ok=True)
     fig.savefig(config.FIGURES / f"{name}.png")
-    report.save_table(numbers, name)
+    if numbers is not None:
+        report.save_table(numbers, name)
     plt.close(fig)
     return fig
 
 
-def density(ax, x, y, top: float) -> pd.DataFrame:
-    """Hexagon density plot with a diagonal line. Returns the count per hexagon."""
+def density(ax, x, y, top: float) -> None:
+    """Hexagon density plot with a diagonal line."""
     cells = ax.hexbin(x, y, gridsize=32, extent=(0, top, 0, top), mincnt=1,
                       cmap=DENSITY, bins="log", linewidths=0.2)
     ax.plot([0, top], [0, top], color=INK, linewidth=1, linestyle="--")
     ax.set(xlim=(0, 1.02 * top), ylim=(0, 1.02 * top), aspect="equal")
     bar = ax.figure.colorbar(cells, ax=ax, label="Sessions (log scale)")
     bar.outline.set_visible(False)
-    centres = cells.get_offsets()
-    return pd.DataFrame({"x_kwh": centres[:, 0], "y_kwh": centres[:, 1], "sessions": cells.get_array()})
 
 
 def experiment_legend(fig, names, **extra) -> None:

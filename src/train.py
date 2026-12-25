@@ -7,11 +7,15 @@ For each feature set and model:
 """
 import json
 import logging
+import os
+import platform
+import subprocess
 import time
 import zlib
 from datetime import datetime
 
 import pandas as pd
+import xgboost
 from pyspark.ml import Pipeline, PipelineModel
 from pyspark.ml.evaluation import RegressionEvaluator
 from pyspark.ml.feature import Imputer, OneHotEncoder, StandardScaler, StringIndexer, VectorAssembler
@@ -97,15 +101,22 @@ def fit_model(estimator, train: DataFrame, params: dict | None = None):
     return estimator.fit(train, params) if params else estimator.fit(train)
 
 
+def describe(params: dict) -> str:
+    return ", ".join(f"{p.name}={v}" for p, v in params.items())
+
+
 def tune(estimator, grid: list, train: DataFrame, validation: DataFrame):
-    """Try every combination. Returns the best model, its parameters and its error."""
-    best = None
+    """Try every combination. Returns the best model, its parameters, its error and all trials."""
+    best, trials = None, []
     for params in grid:
+        start = time.time()
         model = fit_model(estimator, train, params)
         error = rmse(predict(model, validation))
+        trials.append({"parameters": describe(params), "validation_rmse": error,
+                       "seconds": round(time.time() - start, 1)})
         if best is None or error < best[2]:
             best = (model, params, error)
-    return best
+    return *best, trials
 
 
 def predict(model, data: DataFrame) -> DataFrame:
@@ -138,25 +149,49 @@ def baselines(train: DataFrame, validation: DataFrame, test: DataFrame) -> list[
     ]
 
 
+def input_names(data: DataFrame) -> list[tuple[str, str]]:
+    """Input and category behind every position of the feature vector."""
+    attributes = data.schema["raw_features"].metadata["ml_attr"]["attrs"]
+    names = {a["idx"]: a["name"] for group in attributes.values() for a in group}
+    pairs = []
+    for i in range(len(names)):
+        name, _, category = names[i].partition("_vector_")
+        pairs.append((name.removesuffix("_filled"), category))
+    return pairs
+
+
 def importance(model, name: str, data: DataFrame) -> dict:
     """Importance per original input: tree importance, or absolute coefficient.
 
     The inputs are scaled, so the coefficients can be compared. The parts of an
     encoded category are added up. Each model's values are scaled to sum to 1.
     """
+    names = input_names(data)
     if name == "Linear Regression":
         values = [abs(v) for v in model.coefficients]
     elif name == "XGBoost":
         gains = model.get_feature_importances(importance_type="total_gain")
-        values = [gains.get(f"f{i}", 0.0) for i in range(len(data.first()["features"]))]
+        values = [gains.get(f"f{i}", 0.0) for i in range(len(names))]
     else:
         values = model.featureImportances.toArray().tolist()
-    attributes = data.schema["raw_features"].metadata["ml_attr"]["attrs"]
-    names = {a["idx"]: a["name"] for group in attributes.values() for a in group}
-    originals = [names[i].split("_vector_")[0].removesuffix("_filled") for i in range(len(values))]
-    table = pd.DataFrame({"input": originals, "importance": values}).groupby("input", as_index=False).sum()
-    total = table["importance"].sum()
-    return {row.input: float(row.importance / total) if total else 0.0 for row in table.itertuples()}
+    totals = {}
+    for (original, _), value in zip(names, values):
+        totals[original] = totals.get(original, 0.0) + float(value)
+    total = sum(totals.values())
+    return {name: value / total if total else 0.0 for name, value in sorted(totals.items())}
+
+
+def coefficients(model, scaler, data: DataFrame) -> list[dict]:
+    """Linear Regression coefficients with their signs, in kWh.
+
+    "per_unit" is the change for one unit of the input, or for being in that
+    category. "per_std" is the change for one standard deviation of the input.
+    """
+    rows = [{"input": "Intercept", "category": "", "per_unit": float(model.intercept), "per_std": None}]
+    for (name, category), value, std in zip(input_names(data), model.coefficients, scaler.std):
+        rows.append({"input": name, "category": category,
+                     "per_unit": float(value / std) if std else 0.0, "per_std": float(value)})
+    return rows
 
 
 def stack(on_validation: dict, on_test: dict):
@@ -197,7 +232,8 @@ def run_id(spark: SparkSession, max_rows) -> str:
         ]
         for name, (estimator, grid) in make_models(max_rows is not None).items()
     }
-    code = zlib.crc32(json.dumps([data, settings, features.FEATURE_SETS], sort_keys=True).encode())
+    code = zlib.crc32(json.dumps(
+        [checkpoints.VERSION, data, settings, features.FEATURE_SETS], sort_keys=True).encode())
     return f"{'all' if max_rows is None else max_rows}_rows_{code:08x}"
 
 
@@ -216,14 +252,55 @@ def save_model(run: str, feature_set: str, name: str, parts: list[DataFrame], mo
     })
 
 
+def save_settings(spark: SparkSession, max_rows) -> None:
+    """Save the software, hardware and fixed settings of this run."""
+    models = {name: estimator for name, (estimator, _) in make_models(max_rows is not None).items()}
+    forest, boosting, xgb = (models[n] for n in ("Random Forest", "Gradient Boosting", "XGBoost"))
+    device = "CPU"
+    if config.DEVICE != "cpu":
+        found = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
+                               capture_output=True, text=True)
+        device = f"GPU ({found.stdout.strip().splitlines()[0]})"
+    test_share = 1 - config.TRAIN_SHARE - config.VALIDATION_SHARE
+    settings = {
+        "Rows requested": "all" if max_rows is None else max_rows,
+        "Python": platform.python_version(),
+        "Java": spark._jvm.java.lang.System.getProperty("java.version"),
+        "Spark": spark.version,
+        "Spark master": spark.sparkContext.master,
+        "XGBoost": xgboost.__version__,
+        "CPU cores": os.cpu_count(),
+        "XGBoost trained on": device,
+        "Random seed": config.SEED,
+        "Training / validation / test share": f"{config.TRAIN_SHARE:.2f} / {config.VALIDATION_SHARE:.2f} / {test_share:.2f}",
+        "Data partitions": config.PARTITIONS,
+        "User groups tried (k)": f"{min(config.K_VALUES)} to {max(config.K_VALUES)}",
+        "Sessions needed to join a group": config.MIN_SESSIONS_FOR_CLUSTER,
+        "Random Forest: trees": forest.getNumTrees(),
+        "Gradient Boosting: trees": boosting.getMaxIter(),
+        "XGBoost: trees": xgb.getOrDefault("n_estimators"),
+        "XGBoost: rows and columns per tree": f"{xgb.getOrDefault('subsample')} and {xgb.getOrDefault('colsample_bytree')}",
+    }
+    report.save_table(pd.DataFrame(settings.items(), columns=["setting", "value"]), "run_settings")
+
+
 def update_tables(run: str) -> pd.DataFrame:
-    """Rewrite the parameter and importance tables from every finished model."""
+    """Rewrite the tables about training from every finished model."""
     records = [r for r in checkpoints.finished(run) if r["model"] != BASELINE]
     importances = [
         {"feature_set": r["feature_set"], "model": r["model"], "input": name, "importance": value}
         for r in records for name, value in r["importance"].items()
     ]
     report.save_table(pd.DataFrame(importances), "importance")
+    report.save_table(pd.DataFrame([
+        {"feature_set": r["feature_set"], "model": r["model"], **trial,
+         "chosen": trial["parameters"] == r["parameters"]}
+        for r in records for trial in r.get("trials", [])
+    ]), "tuning_trials")
+    report.save_table(pd.DataFrame([
+        {"feature_set": r["feature_set"], **row} for r in records for row in r.get("coefficients", [])
+        if row["category"] != "__unknown"
+    ]), "linear_coefficients")
     columns = ["feature_set", "model", "parameters", "seconds"]
     return report.save_table(pd.DataFrame(records, columns=columns), "chosen_parameters")
 
@@ -240,11 +317,11 @@ def run_experiment(spark: SparkSession, feature_set: str, max_rows=config.MAX_RO
     if not checkpoints.find(run, "Baseline", BASELINE):
         save_model(run, "Baseline", BASELINE, baselines(train, validation, test))
 
+    save_settings(spark, max_rows)
     models = make_models(max_rows is not None)
     todo = [name for name in models if not checkpoints.find(run, feature_set, name)]
-    for name in models:
-        if name not in todo:
-            log(f"{feature_set:<28} {name:<18} already finished, skipped")
+    if len(todo) < len(models):
+        print(f"{feature_set}: {len(models) - len(todo)} of {len(models)} models already finished")
 
     if todo:
         preprocessor = make_preprocessor(train, feature_set).fit(train)
@@ -259,9 +336,11 @@ def run_experiment(spark: SparkSession, feature_set: str, max_rows=config.MAX_RO
         for name in todo:
             start = time.time()
             estimator, grid = models[name]
-            model, params, error = tune(estimator, grid, ready["train"], ready["validation"])
+            model, params, error, trials = tune(estimator, grid, ready["train"], ready["validation"])
             final = fit_model(estimator, both, params)
-            table = importance(final, name, ready["train"])
+            extra = {"importance": importance(final, name, ready["train"]), "trials": trials}
+            if name == "Linear Regression":
+                extra["coefficients"] = coefficients(final, preprocessor.stages[-1], ready["train"])
             seconds = round(time.time() - start, 1)
             save_model(
                 run, feature_set, name,
@@ -269,8 +348,7 @@ def run_experiment(spark: SparkSession, feature_set: str, max_rows=config.MAX_RO
                  label(predict(model, ready["validation"]), feature_set, name, "validation"),
                  label(predict(final, ready["test"]), feature_set, name, "test")],
                 PipelineModel(stages=[*preprocessor.stages, final]),
-                parameters=", ".join(f"{p.name}={v}" for p, v in params.items()),
-                validation_rmse=error, seconds=seconds, importance=table,
+                parameters=describe(params), validation_rmse=error, seconds=seconds, **extra,
             )
             update_tables(run)
             log(f"{feature_set:<28} {name:<18} validation RMSE {error:6.2f}  ({seconds:.0f}s, saved)")

@@ -9,6 +9,10 @@ from pathlib import Path
 from src import config
 
 
+# Goes up when the records hold something new, so older models are trained again.
+VERSION = 2
+
+
 def slug(text: str) -> str:
     """Turn a name such as "B basic + cluster" into a folder name."""
     return "_".join("".join(c if c.isalnum() else " " for c in text).lower().split())

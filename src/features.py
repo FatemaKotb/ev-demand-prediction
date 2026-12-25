@@ -218,9 +218,11 @@ def plot_history(train: DataFrame):
     points = train.filter("has_history = 1").select("avg_past_demand", "Demand").toPandas()
     fig, ax = plt.subplots(figsize=plots.TALL)
     top = float(points.max().max()) if len(points) else 1.0
-    numbers = plots.density(ax, points["avg_past_demand"], points["Demand"], top)
-    ax.set(title=f"Past average and next session (correlation {points.corr().iloc[0, 1]:.2f})",
+    correlation = float(points.corr().iloc[0, 1])
+    plots.density(ax, points["avg_past_demand"], points["Demand"], top)
+    ax.set(title=f"Past average and next session (correlation {correlation:.2f})",
            xlabel="User's average past energy (kWh)", ylabel="Energy of the next session (kWh)")
+    numbers = pd.DataFrame([{"training sessions with history": len(points), "correlation": correlation}])
     return plots.save(fig, "07_history_and_energy", numbers)
 
 
