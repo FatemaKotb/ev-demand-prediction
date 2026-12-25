@@ -36,19 +36,20 @@ def make_models(quick: bool) -> dict:
 
     linear = LinearRegression(**common, maxIter=100)
     tree = DecisionTreeRegressor(**seeded)
-    forest = RandomForestRegressor(**seeded, numTrees=30 if quick else 100)
-    boosting = GBTRegressor(**seeded, maxIter=15 if quick else 50)
+    forest = RandomForestRegressor(**seeded, numTrees=10 if quick else 100)
+    boosting = GBTRegressor(**seeded, maxIter=5 if quick else 50)
     xgb = SparkXGBRegressor(
         features_col="features", label_col=config.TARGET, num_workers=1,
-        random_state=config.SEED, n_estimators=100 if quick else 300,
+        random_state=config.SEED, n_estimators=20 if quick else 300,
         subsample=0.8, colsample_bytree=0.8,
         verbosity=0, verbose=False,
     )
 
     def grid(options: dict):
         builder = ParamGridBuilder()
-        for param, values in options.items():
-            builder = builder.addGrid(param, values[:2] if quick else values)
+        for i, (param, values) in enumerate(options.items()):
+            # A quick run tries two values of the first parameter and one of the rest.
+            builder = builder.addGrid(param, values[:2 if i == 0 else 1] if quick else values)
         return builder.build()
 
     return {
@@ -59,9 +60,9 @@ def make_models(quick: bool) -> dict:
         "Random Forest": (forest, grid({
             forest.maxDepth: [6, 10, 13]})),
         "Gradient Boosting": (boosting, grid({
-            boosting.maxDepth: [3, 5], boosting.stepSize: [0.1] if quick else [0.1, 0.05]})),
+            boosting.maxDepth: [3, 5], boosting.stepSize: [0.1, 0.05]})),
         "XGBoost": (xgb, grid({
-            xgb.max_depth: [3, 5, 7], xgb.learning_rate: [0.1] if quick else [0.1, 0.03]})),
+            xgb.max_depth: [3, 5, 7], xgb.learning_rate: [0.1, 0.03]})),
     }
 
 

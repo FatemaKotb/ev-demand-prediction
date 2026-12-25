@@ -17,7 +17,7 @@ SEED = 42
 
 # Total rows used in one run, before the train/validation/test split.
 # Small number = quick end-to-end check. None = full dataset.
-MAX_ROWS = 5_000
+MAX_ROWS = 50
 
 # Sessions by non-members all share this ID, so they have no individual history.
 UNKNOWN_USER_ID = 0

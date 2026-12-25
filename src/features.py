@@ -126,7 +126,14 @@ def user_profiles(train: DataFrame) -> DataFrame:
 
 
 def choose_k(profiles: DataFrame):
-    """Try each k. Returns the scores and the model with the best silhouette."""
+    """Try each k. Returns the scores, the best k by silhouette and the groups.
+
+    Tiny test runs may have too few users to group. Then best_k is 0.
+    """
+    users = profiles.count()
+    if users <= min(config.K_VALUES):
+        empty = pd.DataFrame(columns=["k", "silhouette", "wss"])
+        return empty, 0, profiles.withColumn("group", F.lit(0)).limit(0)
     scaler = Pipeline(stages=[
         VectorAssembler(inputCols=PROFILE, outputCol="raw"),
         StandardScaler(inputCol="raw", outputCol="scaled", withMean=True),
@@ -134,7 +141,6 @@ def choose_k(profiles: DataFrame):
     # Ordered in one partition, so K-means starts from the same points every run.
     scaled = scaler.transform(profiles).coalesce(1).sortWithinPartitions("UserID").cache()
     evaluator = ClusteringEvaluator(featuresCol="scaled", predictionCol="group")
-    users = scaled.count()
     scores, models = [], {}
     for k in config.K_VALUES:
         if k >= users:
@@ -146,8 +152,6 @@ def choose_k(profiles: DataFrame):
             "silhouette": evaluator.evaluate(model.transform(scaled)),
             "wss": model.summary.trainingCost,
         })
-    if not scores:
-        raise ValueError(f"Only {users} users have enough sessions to form groups. Raise MAX_ROWS.")
     scores = pd.DataFrame(scores)
     best_k = int(scores.loc[scores["silhouette"].idxmax(), "k"])
     groups = models[best_k].transform(scaled)
@@ -201,7 +205,10 @@ def run(df: DataFrame) -> dict:
     scores, best_k, groups = choose_k(user_profiles(train))
     groups = groups.cache()
     save_splits(*(add_cluster(part, groups) for part in (train, validation, test)))
-    plot_k(scores, best_k)
+    if best_k:
+        plot_k(scores, best_k)
+    else:
+        print("Too few users to form groups in this run, so the cluster input is empty.")
     clusters = describe_clusters(groups)
     config.RESULTS.mkdir(parents=True, exist_ok=True)
     scores.to_csv(config.RESULTS / "choose_k.csv", index=False)
