@@ -41,7 +41,7 @@ def save_table(table: pd.DataFrame, name: str) -> pd.DataFrame:
 
 def write_report(max_rows) -> str:
     """Put every table in results/report.txt, ready to read or download."""
-    size = "all rows" if max_rows is None else f"{max_rows:,} rows (test run, do not report these scores)"
+    size = "all rows" if max_rows is None else f"{max_rows:,} rows (test run, not the final results)"
     parts = [
         "EV charging demand prediction: results",
         f"Created: {datetime.now():%Y-%m-%d %H:%M}",

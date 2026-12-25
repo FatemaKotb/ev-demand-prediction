@@ -71,14 +71,18 @@ def score_by_history(predictions: DataFrame, winner: pd.Series) -> pd.DataFrame:
 
 
 def compare_literature(scores: pd.DataFrame, winner: pd.Series) -> pd.DataFrame:
-    """Published results next to ours. Compare R2 first: kWh errors depend on the data."""
+    """Published results next to the results of this project.
+
+    R2 is the fairest comparison, because errors in kWh depend on the dataset.
+    """
     published = pd.read_csv(config.ROOT / "results" / "literature.csv")
     test = scores[scores["split"] == "test"]
-    ours = test[test["feature_set"] == winner["feature_set"]].rename(
+    this_project = test[test["feature_set"] == winner["feature_set"]].rename(
         columns={"mae": "mae_kwh", "rmse": "rmse_kwh"})
-    ours = ours.assign(paper=f"This project ({winner['feature_set']})", data="South Korea", year=pd.NA)
+    this_project = this_project.assign(
+        paper=f"This project ({winner['feature_set']})", data="South Korea", year=pd.NA)
     columns = ["paper", "year", "data", "model", "r2", "mae_kwh", "rmse_kwh"]
-    return pd.concat([ours[columns].astype({"year": object}),
+    return pd.concat([this_project[columns].astype({"year": object}),
                       published[columns].astype({"year": object})], ignore_index=True)
 
 

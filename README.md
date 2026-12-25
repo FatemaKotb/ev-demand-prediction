@@ -22,7 +22,7 @@ python main.py --max-rows 20000   # any other size
 python main.py --full             # the full dataset
 ```
 
-`MAX_ROWS` is in `src/config.py`. The notebooks always use that value, so set it to `None` there for the final results. Quick runs also try fewer parameters and smaller models, so don't report their scores.
+The notebooks take the number of rows from `MAX_ROWS` in `src/config.py`. The final results need the full dataset (`MAX_ROWS = None`). Smaller runs only check that the code works, so they also try fewer parameters and smaller models.
 
 ## Stages
 
@@ -51,7 +51,7 @@ python main.py --full             # the full dataset
 
 ## Results
 
-Every result is saved as text, so it is easy to download:
+All results are saved as text files, together with the figures:
 
 - `results/report.txt`: all tables of the last run in one readable file.
 - `results/tables`: each table as a CSV, including the numbers behind every figure.
@@ -61,14 +61,14 @@ Every result is saved as text, so it is easy to download:
 
 ## Run on Kaggle
 
-`notebooks/kaggle_run.ipynb` gets this repo from GitHub, runs `main.py` and saves the results as one zip. Its first cell lists the setup steps. With a GPU, XGBoost trains on it. Spark's own models use the CPU.
+`notebooks/kaggle_run.ipynb` clones this repo, runs `main.py` and saves the results as one zip. Its first cell lists what it needs. XGBoost trains on the GPU when there is one, and Spark's own models use the CPU.
 
 ## Run on a cluster
 
 Every machine needs Python with `requirements.txt` installed. Put the `raw` folder on storage that all of them can read, then:
 
 ```
-export EV_DATA_DIR=hdfs:///user/me/ev-demand
+export EV_DATA_DIR=hdfs:///path/to/ev-demand
 spark-submit --master spark://MASTER:7077 main.py --full
 ```
 

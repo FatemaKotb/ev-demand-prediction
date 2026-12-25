@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# On a cluster, point EV_DATA_DIR at a folder that every machine can read.
+# On a cluster, EV_DATA_DIR is a folder that every machine can read.
 DATA_DIR = os.environ.get("EV_DATA_DIR", str(ROOT / "data"))
 RAW_CSV = f"{DATA_DIR}/raw/ChargingRecords.csv"
 PROCESSED = f"{DATA_DIR}/processed"
@@ -15,7 +15,7 @@ FIGURES = RESULTS / "figures"
 
 SEED = 42
 
-# XGBoost can train on an NVIDIA GPU: set EV_DEVICE=cuda. Spark's models use the CPU.
+# EV_DEVICE=cuda trains XGBoost on an NVIDIA GPU. Spark's own models use the CPU.
 DEVICE = os.environ.get("EV_DEVICE", "cpu")
 
 # Pieces that the training data is cut into, so up to 4 CPU cores work at once.

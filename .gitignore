@@ -222,7 +222,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Data and generated files stay on your machine
+# Data and generated files are not committed
 data/raw/*
 !data/raw/.gitkeep
 data/processed/
