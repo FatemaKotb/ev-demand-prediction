@@ -8,8 +8,6 @@ REQUIRED = [
     "UserID", "ChargerID", "ChargerCompany", "Location", "ChargerType",
     "StartDay", "StartTime", "EndDay", "EndTime", "Demand",
 ]
-# Not every published copy of the dataset has these columns.
-OPTIONAL = ["ChargerCapacity", "ChargerACDC"]
 
 # Stop if more than this share of rows cannot be read: the file format is wrong.
 MAX_UNREADABLE_SHARE = 0.01
@@ -36,6 +34,7 @@ def load_raw(spark: SparkSession, path: str = config.RAW_CSV) -> DataFrame:
         to_datetime("EndDay", "EndTime").alias("EndDatetime"),
         F.col("Demand").try_cast("double").alias("Demand"),
     ]
+    # Not every published copy of the dataset has these two columns.
     if "ChargerCapacity" in raw.columns:
         columns.append(F.col("ChargerCapacity").try_cast("double").alias("ChargerCapacity"))
     if "ChargerACDC" in raw.columns:
@@ -94,12 +93,13 @@ def add_session_id(df: DataFrame) -> DataFrame:
 
 def run(spark: SparkSession, path: str = config.RAW_CSV, max_rows=config.MAX_ROWS):
     """Run the whole stage and save the result. Returns the data and the row counts."""
+    config.set_run(max_rows)
     df, steps = clean(load_raw(spark, path))
     known = remove_unknown_users(df)
     steps["without user ID 0"] = known.count()
     limited = add_session_id(limit_rows(known, max_rows))
-    limited.write.mode("overwrite").parquet(f"{config.PROCESSED}/clean")
-    saved = spark.read.parquet(f"{config.PROCESSED}/clean")
+    limited.write.mode("overwrite").parquet(f"{config.run_data()}/clean")
+    saved = spark.read.parquet(f"{config.run_data()}/clean")
     steps["used in this run"] = saved.count()
     report.save_table(pd.DataFrame(steps.items(), columns=["step", "rows"]), "rows_per_step")
     return saved, steps

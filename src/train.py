@@ -31,10 +31,12 @@ from src import checkpoints, config, features, report
 BASELINES = ["Mean baseline", "Past average baseline"]
 BASELINE = "Baselines"
 STACK = "Stacking"
+STACK_FOLDS = 5
+
 # XGBoost logs every fit by default, and warns about the GPU in local mode.
 logging.getLogger("XGBoost-PySpark").setLevel(logging.ERROR)
 
-KEYS = ["SessionID", "Demand", "has_history", "cluster"]
+KEYS = ["SessionID", "Demand", "has_history", "user_group"]
 
 
 def make_models(quick: bool) -> dict:
@@ -136,17 +138,19 @@ def label(predictions: DataFrame, feature_set: str, model: str, split: str) -> D
 
 
 def baselines(train: DataFrame, validation: DataFrame, test: DataFrame) -> list[DataFrame]:
-    """Two simple guesses that every model has to beat."""
-    mean = train.agg(F.avg(config.TARGET)).first()[0]
-    guesses = {
-        "Mean baseline": F.lit(mean),
-        "Past average baseline": F.coalesce(F.col("avg_past_demand"), F.lit(mean)),
-    }
-    return [
-        label(part.withColumn("prediction", guess), "Baseline", name, split)
-        for name, guess in guesses.items()
-        for split, part in (("train", train), ("validation", validation), ("test", test))
-    ]
+    """Two simple guesses that every model has to beat.
+
+    They see the same data as the models: training for the training and validation
+    scores, and training + validation for the test scores.
+    """
+    before = train.agg(F.avg(config.TARGET)).first()[0]
+    final = train.unionByName(validation).agg(F.avg(config.TARGET)).first()[0]
+    parts = []
+    for split, part, mean in (("train", train, before), ("validation", validation, before), ("test", test, final)):
+        past = F.coalesce(F.col("avg_past_demand"), F.lit(mean))
+        parts.append(label(part.withColumn("prediction", F.lit(mean)), "Baseline", BASELINES[0], split))
+        parts.append(label(part.withColumn("prediction", past), "Baseline", BASELINES[1], split))
+    return parts
 
 
 def input_names(data: DataFrame) -> list[tuple[str, str]]:
@@ -184,18 +188,25 @@ def importance(model, name: str, data: DataFrame) -> dict:
 def coefficients(model, scaler, data: DataFrame) -> list[dict]:
     """Linear Regression coefficients with their signs, in kWh.
 
-    "per_unit" is the change for one unit of the input, or for being in that
-    category. "per_std" is the change for one standard deviation of the input.
+    "per_unit" is the change for one unit of the input, and "per_std" for one
+    standard deviation. Every category has its own column, so the coefficient of
+    a category only means something next to the other categories of that input.
     """
-    rows = [{"input": "Intercept", "category": "", "per_unit": float(model.intercept), "per_std": None}]
+    rows = [{"input": "Intercept", "category": "", "per_unit": float(model.intercept), "per_std": None,
+             "compare_with": ""}]
     for (name, category), value, std in zip(input_names(data), model.coefficients, scaler.std):
         rows.append({"input": name, "category": category,
-                     "per_unit": float(value / std) if std else 0.0, "per_std": float(value)})
+                     "per_unit": float(value / std) if std else 0.0, "per_std": float(value),
+                     "compare_with": f"other {name} values" if category else ""})
     return rows
 
 
 def stack(on_validation: dict, on_test: dict):
-    """Learn how much to trust each model from validation, then apply it to test."""
+    """Learn how much to trust each model from validation, then apply it to test.
+
+    The validation predictions come from folds: each part is predicted by weights
+    learned on the other parts. That gives stacking a fair validation score.
+    """
     columns = [f"p{i}" for i in range(len(on_validation))]
 
     def side_by_side(parts: dict) -> DataFrame:
@@ -205,25 +216,32 @@ def stack(on_validation: dict, on_test: dict):
             joined = part if joined is None else joined.join(part.select("SessionID", column), "SessionID")
         return joined
 
-    model = Pipeline(stages=[
+    blender = Pipeline(stages=[
         VectorAssembler(inputCols=columns, outputCol="features"),
         # Every input is already in kWh. Standardizing would blow up a model whose
         # predictions are almost constant.
         LinearRegression(featuresCol="features", labelCol=config.TARGET, regParam=1.0,
                          standardization=False),
-    ]).fit(side_by_side(on_validation))
-    return predict(model, side_by_side(on_test)), model
+    ])
+    validation = side_by_side(on_validation).withColumn(
+        "fold", F.pmod(F.xxhash64("SessionID"), F.lit(STACK_FOLDS))).cache()
+    folds = [
+        predict(blender.fit(validation.filter(F.col("fold") != i)), validation.filter(F.col("fold") == i))
+        for i in range(STACK_FOLDS) if validation.filter(F.col("fold") == i).count()
+    ]
+    model = blender.fit(validation)
+    return folds, predict(model, side_by_side(on_test)), model
 
 
 def run_id(spark: SparkSession, max_rows) -> str:
-    """Name of a run. It changes with the rows, the data or the model settings.
+    """Name of a run. It changes with the rows, any input or the model settings.
 
     Finished models are only reused when all three are the same.
     """
-    data = [
-        list(part.agg(F.count("*"), F.bit_xor(F.xxhash64("SessionID", "Demand", "cluster"))).first())
-        for part in features.load_splits(spark)
-    ]
+    data = []
+    for part in features.load_splits(spark):
+        values = [F.round(name, 6) if kind == "double" else F.col(name) for name, kind in sorted(part.dtypes)]
+        data.append(list(part.agg(F.count("*"), F.bit_xor(F.xxhash64(*values))).first()))
     settings = {
         name: [
             {p.name: v for p, v in estimator.extractParamMap().items()
@@ -252,15 +270,19 @@ def save_model(run: str, feature_set: str, name: str, parts: list[DataFrame], mo
     })
 
 
+def xgboost_device() -> str:
+    """Name of the hardware that XGBoost trains on."""
+    if config.DEVICE == "cpu":
+        return "CPU"
+    found = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
+                           capture_output=True, text=True)
+    return f"GPU ({found.stdout.strip().splitlines()[0]})"
+
+
 def save_settings(spark: SparkSession, max_rows) -> None:
     """Save the software, hardware and fixed settings of this run."""
     models = {name: estimator for name, (estimator, _) in make_models(max_rows is not None).items()}
     forest, boosting, xgb = (models[n] for n in ("Random Forest", "Gradient Boosting", "XGBoost"))
-    device = "CPU"
-    if config.DEVICE != "cpu":
-        found = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
-                               capture_output=True, text=True)
-        device = f"GPU ({found.stdout.strip().splitlines()[0]})"
     test_share = 1 - config.TRAIN_SHARE - config.VALIDATION_SHARE
     settings = {
         "Rows requested": "all" if max_rows is None else max_rows,
@@ -270,12 +292,12 @@ def save_settings(spark: SparkSession, max_rows) -> None:
         "Spark master": spark.sparkContext.master,
         "XGBoost": xgboost.__version__,
         "CPU cores": os.cpu_count(),
-        "XGBoost trained on": device,
+        "Spark driver memory": spark.conf.get("spark.driver.memory"),
         "Random seed": config.SEED,
         "Training / validation / test share": f"{config.TRAIN_SHARE:.2f} / {config.VALIDATION_SHARE:.2f} / {test_share:.2f}",
         "Data partitions": config.PARTITIONS,
         "User groups tried (k)": f"{min(config.K_VALUES)} to {max(config.K_VALUES)}",
-        "Sessions needed to join a group": config.MIN_SESSIONS_FOR_CLUSTER,
+        "Sessions needed to join a group": config.MIN_SESSIONS_FOR_GROUP,
         "Random Forest: trees": forest.getNumTrees(),
         "Gradient Boosting: trees": boosting.getMaxIter(),
         "XGBoost: trees": xgb.getOrDefault("n_estimators"),
@@ -301,7 +323,7 @@ def update_tables(run: str) -> pd.DataFrame:
         {"feature_set": r["feature_set"], **row} for r in records for row in r.get("coefficients", [])
         if row["category"] != "__unknown"
     ]), "linear_coefficients")
-    columns = ["feature_set", "model", "parameters", "seconds"]
+    columns = ["feature_set", "model", "parameters", "trained_on", "seconds"]
     return report.save_table(pd.DataFrame(records, columns=columns), "chosen_parameters")
 
 
@@ -312,6 +334,7 @@ def run_experiment(spark: SparkSession, feature_set: str, max_rows=config.MAX_RO
     Models that are already finished are skipped, so after an interruption the
     same call continues where it stopped. Returns the parameters chosen so far.
     """
+    config.set_run(max_rows)
     run = run_id(spark, max_rows)
     train, validation, test = features.load_splits(spark)
     if not checkpoints.find(run, "Baseline", BASELINE):
@@ -348,7 +371,8 @@ def run_experiment(spark: SparkSession, feature_set: str, max_rows=config.MAX_RO
                  label(predict(model, ready["validation"]), feature_set, name, "validation"),
                  label(predict(final, ready["test"]), feature_set, name, "test")],
                 PipelineModel(stages=[*preprocessor.stages, final]),
-                parameters=describe(params), validation_rmse=error, seconds=seconds, **extra,
+                parameters=describe(params), validation_rmse=error, seconds=seconds,
+                trained_on=xgboost_device() if name == "XGBoost" else "CPU", **extra,
             )
             update_tables(run)
             log(f"{feature_set:<28} {name:<18} validation RMSE {error:6.2f}  ({seconds:.0f}s, saved)")
@@ -363,12 +387,14 @@ def run_experiment(spark: SparkSession, feature_set: str, max_rows=config.MAX_RO
                     for name, part in saved.items()}
             for split in ("validation", "test")
         }
-        stacked, blender = stack(by_split["validation"], by_split["test"])
+        folds, stacked, blender = stack(by_split["validation"], by_split["test"])
         weights = blender.stages[-1].coefficients
         save_model(
-            run, feature_set, STACK, [label(stacked, feature_set, STACK, "test")], blender,
+            run, feature_set, STACK,
+            [*(label(fold, feature_set, STACK, "validation") for fold in folds),
+             label(stacked, feature_set, STACK, "test")], blender,
             parameters=", ".join(f"{n}={w:.2f}" for n, w in zip(models, weights)),
-            seconds=None, importance={},
+            trained_on="CPU", seconds=None, importance={},
         )
         log(f"{feature_set:<28} {STACK:<18} saved")
 

@@ -36,7 +36,7 @@ def main() -> None:
     stage("3. Build inputs, split and group users")
     groups = features.run(data)
     if groups["best_k"]:
-        print(groups["clusters"].to_string(index=False))
+        print(groups["user_groups"].to_string(index=False))
 
     stage("4. Train")
     train.run(spark, max_rows=max_rows)

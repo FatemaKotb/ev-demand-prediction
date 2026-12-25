@@ -21,28 +21,28 @@ HISTORY = [
     "past_sessions", "has_history", "avg_past_demand", "min_past_demand",
     "max_past_demand", "last_demand", "days_since_last",
 ]
-CLUSTER = ["cluster"]
+USER_GROUP = ["user_group"]
 
 # The four experiments: does the user group help, and does it add to history?
 FEATURE_SETS = {
     "A basic": (BASIC_NUMERIC, BASIC_CATEGORICAL),
-    "B basic + cluster": (BASIC_NUMERIC, BASIC_CATEGORICAL + CLUSTER),
+    "B basic + user group": (BASIC_NUMERIC, BASIC_CATEGORICAL + USER_GROUP),
     "C basic + history": (BASIC_NUMERIC + HISTORY, BASIC_CATEGORICAL),
-    "D basic + cluster + history": (BASIC_NUMERIC + HISTORY, BASIC_CATEGORICAL + CLUSTER),
+    "D basic + user group + history": (BASIC_NUMERIC + HISTORY, BASIC_CATEGORICAL + USER_GROUP),
 }
 
 # Places where people stay overnight, as grouped in the dataset paper.
 RESIDENTIAL = ["accommodation", "apartment", "hotel", "camping", "resort"]
 PROFILE = ["hour_sin", "hour_cos", "sessions_per_week", "weekend_share",
            "fast_share", "residential_share"]
-NO_CLUSTER = "none"
+NO_GROUP = "none"
 
 
 def add_time_inputs(df: DataFrame) -> DataFrame:
     """Plug-in hour as a circle (23:00 is close to 00:00), weekday and weekend.
 
-    Month is left out on purpose: with one year of data split by time, the test
-    months never appear in training.
+    Month is left out on purpose: with one year of data split by time, the
+    training data has almost no sessions from the test months.
     """
     hour = F.hour("StartDatetime") + F.minute("StartDatetime") / 60
     return (
@@ -122,7 +122,7 @@ def user_profiles(train: DataFrame) -> DataFrame:
             F.avg((F.col("ChargerType") == "1").cast("double")).alias("fast_share"),
             F.avg(F.col("Location").isin(RESIDENTIAL).cast("double")).alias("residential_share"),
         )
-        .filter(F.col("sessions") >= config.MIN_SESSIONS_FOR_CLUSTER)
+        .filter(F.col("sessions") >= config.MIN_SESSIONS_FOR_GROUP)
     )
 
 
@@ -159,21 +159,21 @@ def choose_k(profiles: DataFrame):
     return scores, best_k, groups
 
 
-def add_cluster(df: DataFrame, groups: DataFrame) -> DataFrame:
+def add_user_group(df: DataFrame, groups: DataFrame) -> DataFrame:
     """Attach the user group. Users without a profile get their own label."""
-    labels = groups.select("UserID", F.concat(F.lit("g"), F.col("group")).alias("cluster"))
-    return df.join(F.broadcast(labels), "UserID", "left").fillna({"cluster": NO_CLUSTER})
+    labels = groups.select("UserID", F.concat(F.lit("g"), F.col("group")).alias("user_group"))
+    return df.join(F.broadcast(labels), "UserID", "left").fillna({"user_group": NO_GROUP})
 
 
-def describe_clusters(groups: DataFrame) -> pd.DataFrame:
+def describe_groups(groups: DataFrame) -> pd.DataFrame:
     """Average habits of each group."""
     hour = F.pmod(F.atan2(F.avg("hour_sin"), F.avg("hour_cos")) * 24 / (2 * F.pi()), F.lit(24.0))
     return (
-        groups.groupBy(F.concat(F.lit("g"), F.col("group")).alias("cluster"))
+        groups.groupBy(F.concat(F.lit("g"), F.col("group")).alias("user_group"))
         .agg(F.count("*").alias("users"), F.sum("sessions").alias("training sessions"),
              F.round(hour, 1).alias("typical hour"),
              *[F.round(F.avg(c), 2).alias(c.replace("_", " ")) for c in PROFILE[2:]])
-        .orderBy("cluster").toPandas()
+        .orderBy("user_group").toPandas()
     )
 
 
@@ -242,7 +242,7 @@ def plot_k(scores: pd.DataFrame, best_k: int):
     return plots.save(fig, "08_number_of_groups", scores)
 
 
-def plot_clusters(groups: DataFrame):
+def plot_groups(groups: DataFrame):
     """Figure 9: how far each group is from the average user, per habit."""
     names = {
         "hour_sin": "Plugs in\naround 6:00", "hour_cos": "Plugs in\naround 0:00",
@@ -252,9 +252,9 @@ def plot_clusters(groups: DataFrame):
     overall = groups.agg(*[F.avg(c).alias(f"{c}_m") for c in names],
                          *[F.stddev(c).alias(f"{c}_s") for c in names]).first()
     table = (
-        groups.groupBy(F.concat(F.lit("g"), F.col("group")).alias("cluster"))
+        groups.groupBy(F.concat(F.lit("g"), F.col("group")).alias("user_group"))
         .agg(F.count("*").alias("users"), *[F.avg(c).alias(c) for c in names])
-        .orderBy("cluster").toPandas()
+        .orderBy("user_group").toPandas()
     )
     for c in names:
         table[c] = (table[c] - overall[f"{c}_m"]) / (overall[f"{c}_s"] or 1)
@@ -267,7 +267,7 @@ def plot_clusters(groups: DataFrame):
                 color="white" if abs(value) > 0.65 * limit else plots.INK)
     ax.invert_yaxis()
     ax.set_xticks([i + 0.5 for i in range(len(names))], names.values(), fontsize=9)
-    ax.set_yticks([i + 0.5 for i in range(len(table))], [f"{r.cluster} ({r.users:,} users)" for r in table.itertuples()])
+    ax.set_yticks([i + 0.5 for i in range(len(table))], [f"{r.user_group} ({r.users:,} users)" for r in table.itertuples()])
     ax.set(title="Habits of each user group", xlabel="Charging habit", ylabel="User group")
     ax.tick_params(length=0)
     ax.spines[:].set_visible(False)
@@ -277,11 +277,11 @@ def plot_clusters(groups: DataFrame):
 
 def save_splits(train: DataFrame, validation: DataFrame, test: DataFrame) -> None:
     for name, part in (("train", train), ("validation", validation), ("test", test)):
-        part.write.mode("overwrite").parquet(f"{config.PROCESSED}/{name}")
+        part.write.mode("overwrite").parquet(f"{config.run_data()}/{name}")
 
 
 def load_splits(spark: SparkSession):
-    return tuple(spark.read.parquet(f"{config.PROCESSED}/{n}") for n in ("train", "validation", "test"))
+    return tuple(spark.read.parquet(f"{config.run_data()}/{n}") for n in ("train", "validation", "test"))
 
 
 def describe_splits(spark: SparkSession) -> pd.DataFrame:
@@ -303,17 +303,17 @@ def run(df: DataFrame) -> dict:
     train, validation, test = split_by_time(data)
     scores, best_k, groups = choose_k(user_profiles(train))
     groups = groups.cache()
-    save_splits(*(add_cluster(part, groups) for part in (train, validation, test)))
+    save_splits(*(add_user_group(part, groups) for part in (train, validation, test)))
     report.save_table(describe_splits(df.sparkSession), "split_sizes")
     plot_growth(train, validation, test)
     plot_history(train)
     if best_k:
         plot_k(scores, best_k)
-        plot_clusters(groups)
+        plot_groups(groups)
     else:
-        print("Too few users to form groups in this run, so the cluster input is empty.")
-    clusters = describe_clusters(groups)
-    report.save_table(clusters, "clusters")
+        print("Too few users to form groups in this run, so the user group input is empty.")
+    table = describe_groups(groups)
+    report.save_table(table, "user_groups")
     groups.unpersist()
     data.unpersist()
-    return {"k_scores": scores, "best_k": best_k, "clusters": clusters}
+    return {"k_scores": scores, "best_k": best_k, "user_groups": table}

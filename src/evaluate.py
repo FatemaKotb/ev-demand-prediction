@@ -1,6 +1,4 @@
 """Stage 5: score the predictions and draw the results."""
-from datetime import datetime
-
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -87,16 +85,6 @@ def score_by_history(predictions: DataFrame, winner: pd.Series) -> pd.DataFrame:
     return score(chosen, by=("feature_set", "model", "has_history"))
 
 
-def log_metrics(scores: pd.DataFrame, max_rows) -> pd.DataFrame:
-    """Add this run to results/metrics.csv, so earlier runs are kept."""
-    path = config.RESULTS / "metrics.csv"
-    run = scores.copy()
-    run.insert(0, "max_rows", "all" if max_rows is None else max_rows)
-    run.insert(0, "run", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
-    run.round(4).to_csv(path, mode="a", header=not path.exists(), index=False)
-    return run
-
-
 def plot_models(scores: pd.DataFrame):
     """Figure 10: test error of every model with each set of inputs."""
     table = test_table(scores)
@@ -116,12 +104,12 @@ def plot_models(scores: pd.DataFrame):
     return plots.save(fig, "10_model_comparison", table.reset_index())
 
 
-def plot_cluster_effect(scores: pd.DataFrame):
+def plot_group_effect(scores: pd.DataFrame):
     """Figure 11: change in test error when the user group is added to the inputs."""
     table = test_table(scores)
     pairs = {
-        "B basic + cluster": ("A basic", "Without history (B − A)", 0.12),
-        "D basic + cluster + history": ("C basic + history", "With history (D − C)", -0.12),
+        "B basic + user group": ("A basic", "Without history (B − A)", 0.12),
+        "D basic + user group + history": ("C basic + history", "With history (D − C)", -0.12),
     }
     pairs = {new: pair for new, pair in pairs.items() if new in table and pair[0] in table}
     if not pairs:
@@ -171,16 +159,17 @@ def plot_overfitting(scores: pd.DataFrame):
     return plots.save(fig, "12_overfitting", table.reset_index())
 
 
-def plot_importance(winner: pd.Series, top: int = 12):
-    """Figure 13: what the best model relies on most."""
-    table = pd.read_csv(report.TABLES / "importance.csv")
+def plot_importance(scores: pd.DataFrame, top: int = 12):
+    """Figure 13: what the best single model relies on. Stacking has no inputs of its own."""
+    winner = best_model(scores[scores["model"] != STACK])
+    table = pd.read_csv(report.table_path("importance"))
     table = table[(table["feature_set"] == winner["feature_set"]) & (table["model"] == winner["model"])]
     table = table.assign(share=100 * table["importance"], name=table["input"].map(plots.INPUT_NAMES))
     table = table[table["share"] >= 0.05].nlargest(top, "share")
     fig, ax = plt.subplots(figsize=plots.TALL)
     bars = ax.barh(table["name"][::-1], table["share"][::-1], height=0.7, color=plots.PLAIN)
     ax.bar_label(bars, fmt="%.1f%%", padding=3, fontsize=9, color=plots.MUTED)
-    ax.set(title=f"What the best model relies on ({winner['model']})", xlabel="Share of total importance (%)")
+    ax.set(title=f"What the best single model relies on ({winner['model']}, {winner['feature_set'][0]})", xlabel="Share of total importance (%)")
     ax.margins(x=0.1)
     ax.grid(axis="x")
     return plots.save(fig, "13_input_importance", table[["name", "input", "share"]])
@@ -265,7 +254,7 @@ def save_predictions(spark: SparkSession, predictions: DataFrame) -> None:
     ])
     sessions = load_splits(spark)[2].select(
         "SessionID", "UserID", F.date_format("StartDatetime", "yyyy-MM-dd HH:mm:ss").alias("start"),
-        "cluster", F.col("past_sessions").cast("int").alias("past_sessions"),
+        "user_group", F.col("past_sessions").cast("int").alias("past_sessions"),
         F.col("Demand").alias("actual_kwh"))
     table = sessions.join(wide, "SessionID").orderBy("start", "SessionID").drop("SessionID").toPandas()
     report.save_table(table.dropna(axis=1, how="all"), "test_predictions")
@@ -273,24 +262,25 @@ def save_predictions(spark: SparkSession, predictions: DataFrame) -> None:
 
 def run(spark: SparkSession, max_rows=config.MAX_ROWS) -> dict:
     """Run the whole stage. Returns the tables that the notebook shows."""
+    config.set_run(max_rows)
     predictions = load_predictions(spark, max_rows).cache()
     scores = score(predictions)
     winner = best_model(scores)
-    log_metrics(scores, max_rows)
     plot_models(scores)
-    plot_cluster_effect(scores)
+    plot_group_effect(scores)
     plot_overfitting(scores)
-    plot_importance(winner)
+    plot_importance(scores)
     plot_predictions(predictions, winner)
     plot_error_by_size(predictions, winner)
     plot_error_by_history(spark, predictions, winner)
     history = score_by_history(predictions, winner)
     save_predictions(spark, predictions)
-    report.save_table(scores, "scores")
+    report.save_table(scores.assign(best_on_validation=(scores[["feature_set", "model"]] == winner).all(axis=1)), "scores")
     for metric in ("mae", "r2"):
         report.save_table(test_table(scores, metric).reset_index(), f"test_{metric}")
-    report.save_table(pick(scores, winner), "best_model")
     report.save_table(history, "best_model_by_history")
-    report.write_report(max_rows)
+    test = pick(scores, winner).iloc[0]
+    report.write_report(max_rows, f"Best model on validation: {winner['model']} with {winner['feature_set']}. "
+                                  f"Test RMSE {test['rmse']:.2f} kWh, MAE {test['mae']:.2f} kWh, R2 {test['r2']:.3f}")
     predictions.unpersist()
     return {"scores": scores, "winner": winner, "by_history": history}

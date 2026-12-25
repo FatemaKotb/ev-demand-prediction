@@ -6,7 +6,7 @@ Built with PySpark for CMP735 Data Analytics and Business Intelligence, Cairo Un
 
 ## Setup
 
-1. Install Python 3.10 or newer and Java 17 or 21.
+1. Install Python 3.10 or newer and Java 17 or 21. The full run needs about 6 GB of free memory.
 2. Run `pip install -r requirements.txt`.
 3. Download the [dataset](https://doi.org/10.6084/m9.figshare.22495141.v1) and save it as `data/raw/ChargingRecords.csv`.
 
@@ -40,7 +40,9 @@ The notebooks take the number of rows from `MAX_ROWS` in `src/config.py`. The fi
 - **Split:** by time. The oldest 70% of sessions train, the next 15% validate, the newest 15% test.
 - **Models:** Linear Regression, Regression Tree, Random Forest, Gradient Boosting, XGBoost, and stacking, which combines the other five.
 - **Baselines:** the mean energy, and the user's own past average.
-- **Choice of model:** by validation error only. The test set is predicted once, at the end.
+- **Choice of model:** by validation error only. Each finished model predicts the test set once, and those scores never influence a choice. Stacking gets its validation score from five folds of the validation set.
+
+## Experiments
 
 | Experiment | Inputs |
 |---|---|
@@ -49,17 +51,21 @@ The notebooks take the number of rows from `MAX_ROWS` in `src/config.py`. The fi
 | C | Basic + past charging history |
 | D | Basic + user group + history |
 
+## Limitations
+
+- **Identified users only:** 31,553 of the 72,856 sessions (43%) share user ID 0, which covers non-members and members of other companies. They have no individual history, so they are left out, and the results do not apply to them.
+- **One operator, one country, one year:** other places and years may differ.
+
 ## Results
 
-All results are saved as text files, together with the figures:
+Every run size has its own folder: `results/full` for the full dataset, and for example `results/test_50_rows` for a test run. Each folder holds:
 
-- `results/report.txt`: all tables of the last run in one readable file.
-- `results/tables`: each table as a CSV, including the numbers behind the figures under the same names. `test_predictions.csv` has the prediction of every model for every test session.
-- `results/metrics.csv`: the scores of every run so far.
-- `results/figures`: 16 numbered figures. 1–7 describe the data, 8–9 the user groups, 10–13 the models, and 14–16 the errors.
-- `results/run_log.txt`: the progress of every run.
+- `report.txt`: the best model and all tables in one readable file.
+- `tables`: each table as a CSV, including the numbers behind the figures under the same names. `test_predictions.csv` has the prediction of every model for every test session.
+- `figures`: 16 numbered figures. 1–7 describe the data, 8–9 the user groups, 10–13 the models, and 14–16 the errors.
+- `run_log.txt`: the progress of the training.
 
-Each model is saved as soon as it finishes, in `results/models`, with its predictions. If a run stops halfway, running it again skips the finished models. They are only reused when the rows, the data and the model settings are the same. Deleting `results/checkpoints` trains everything again.
+Each model is saved as soon as it finishes, in `results/models`, with its predictions. If a run stops halfway, running it again skips the finished models. They are only reused when the rows, the inputs and the model settings are the same. Deleting `results/checkpoints` trains everything again.
 
 ## Run on Kaggle
 
@@ -71,7 +77,7 @@ Every machine needs Python with `requirements.txt` installed. Put the `raw` fold
 
 ```
 export EV_DATA_DIR=hdfs:///path/to/ev-demand
-spark-submit --master spark://MASTER:7077 main.py --full
+spark-submit --master spark://MASTER:7077 --driver-memory 4g --executor-memory 4g main.py --full
 ```
 
 ## Credits

@@ -1,4 +1,6 @@
 """One look for every figure: colours, sizes, readable names and saving."""
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
@@ -11,9 +13,9 @@ PLAIN = "#257de0"
 CHARGERS = {"0": "#84b9f3", "1": "#0f4a96"}
 EXPERIMENTS = {
     "A basic": ("#6a4ce2", "o"),
-    "B basic + cluster": ("#f47230", "s"),
+    "B basic + user group": ("#f47230", "s"),
     "C basic + history": ("#00a888", "^"),
-    "D basic + cluster + history": ("#b02a6b", "D"),
+    "D basic + user group + history": ("#b02a6b", "D"),
 }
 INK, MUTED, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 DENSITY = LinearSegmentedColormap.from_list("density", ["#cce3fd", "#257de0", "#0e3d7e"])
@@ -33,7 +35,7 @@ INPUT_NAMES = {
     "ChargerCompany": "Own or other company",
     "ChargerACDC": "AC or DC charger",
     "Location": "Location type",
-    "cluster": "User group",
+    "user_group": "User group",
     "past_sessions": "Number of past sessions",
     "has_history": "Has past sessions",
     "avg_past_demand": "Average past energy",
@@ -54,10 +56,24 @@ plt.rcParams.update({
 })
 
 
+def figure_path(name: str) -> Path:
+    return config.run_results() / "figures" / f"{name}.png"
+
+
+def show(*names: str) -> None:
+    """Show saved figures in a notebook. Figures that a run could not draw are skipped."""
+    from IPython.display import Image, display
+
+    for name in names:
+        if figure_path(name).exists():
+            display(Image(str(figure_path(name)), width=750))
+
+
 def save(fig, name: str, numbers: pd.DataFrame | None = None):
     """Save a figure and the numbers behind it. Returns it for the notebook."""
-    config.FIGURES.mkdir(parents=True, exist_ok=True)
-    fig.savefig(config.FIGURES / f"{name}.png")
+    path = figure_path(name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path)
     if numbers is not None:
         report.save_table(numbers, name)
     plt.close(fig)

@@ -7,11 +7,12 @@ ROOT = Path(__file__).resolve().parents[1]
 # On a cluster, EV_DATA_DIR is a folder that every machine can read.
 DATA_DIR = os.environ.get("EV_DATA_DIR", str(ROOT / "data"))
 RAW_CSV = f"{DATA_DIR}/raw/ChargingRecords.csv"
-PROCESSED = f"{DATA_DIR}/processed"
 
 RESULTS = Path(os.environ.get("EV_RESULTS_DIR", ROOT / "results"))
 MODELS = f"{DATA_DIR}/models" if "EV_DATA_DIR" in os.environ else str(RESULTS / "models")
-FIGURES = RESULTS / "figures"
+
+# The largest Random Forest runs out of memory with Spark's default of 1 GB.
+DRIVER_MEMORY = os.environ.get("EV_DRIVER_MEMORY", "4g")
 
 SEED = 42
 
@@ -32,8 +33,26 @@ UNKNOWN_USER_ID = 0
 TRAIN_SHARE = 0.70
 VALIDATION_SHARE = 0.15
 
-# User clustering
+# User groups (K-means)
 K_VALUES = range(2, 9)
-MIN_SESSIONS_FOR_CLUSTER = 3
+MIN_SESSIONS_FOR_GROUP = 3
 
 TARGET = "Demand"
+
+_run = "full" if MAX_ROWS is None else f"test_{MAX_ROWS}_rows"
+
+
+def set_run(max_rows) -> None:
+    """Give every run size its own folders, so a test run never replaces the full results."""
+    global _run
+    _run = "full" if max_rows is None else f"test_{max_rows}_rows"
+
+
+def run_results() -> Path:
+    """Results of the current run size."""
+    return RESULTS / _run
+
+
+def run_data() -> str:
+    """Prepared data of the current run size."""
+    return f"{DATA_DIR}/processed/{_run}"

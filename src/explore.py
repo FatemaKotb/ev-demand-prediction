@@ -24,16 +24,6 @@ def summary(df: DataFrame) -> pd.Series:
     return pd.Series(row.asDict(), name="value")
 
 
-def demand_by(df: DataFrame, column) -> pd.DataFrame:
-    """Sessions and mean energy for each value of a column."""
-    return (
-        df.groupBy(column)
-        .agg(F.count("*").alias("sessions"), F.avg("Demand").alias("mean_kwh"))
-        .orderBy(F.desc("mean_kwh"))
-        .toPandas()
-    )
-
-
 def quartiles(df: DataFrame, column) -> pd.DataFrame:
     """Sessions and the spread of energy for each value of a column."""
     q = F.percentile("Demand", F.array(*[F.lit(p) for p in (0.05, 0.25, 0.5, 0.75, 0.95)]))
@@ -51,7 +41,8 @@ def plot_energy(df: DataFrame, bin_kwh: int = 2):
         .count().orderBy("ChargerType", "kwh").toPandas()
     )
     bins["share"] = 100 * bins["count"] / bins.groupby("ChargerType")["count"].transform("sum")
-    medians = quartiles(df, "ChargerType").set_index("ChargerType")
+    medians = quartiles(df, "ChargerType").sort_values("ChargerType").set_index("ChargerType")
+    report.save_table(medians.reset_index(), "charger_types")
     fig, axes = plt.subplots(2, 1, figsize=plots.TALL, sharex=True, sharey=True)
     for ax, (kind, color) in zip(axes, plots.CHARGERS.items()):
         part = bins[bins["ChargerType"] == kind]
@@ -148,7 +139,6 @@ def run(df: DataFrame) -> pd.Series:
     df = df.cache()
     facts = summary(df)
     report.save_table(facts.rename_axis("fact").reset_index(), "data_summary")
-    report.save_table(demand_by(df, "ChargerType"), "demand_by_charger_type")
     for plot in FIGURES:
         plot(df)
     df.unpersist()

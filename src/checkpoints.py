@@ -8,18 +8,17 @@ from pathlib import Path
 
 from src import config
 
-
-# Goes up when the records hold something new, so older models are trained again.
-VERSION = 2
+# Has to go up when the way of training changes, so older models are trained again.
+VERSION = 3
 
 
 def slug(text: str) -> str:
-    """Turn a name such as "B basic + cluster" into a folder name."""
+    """Turn a name such as "B basic + user group" into a folder name."""
     return "_".join("".join(c if c.isalnum() else " " for c in text).lower().split())
 
 
 def predictions_path(run: str, feature_set: str, model: str) -> str:
-    return f"{config.PROCESSED}/predictions/{run}/{slug(feature_set)}/{slug(model)}"
+    return f"{config.DATA_DIR}/processed/predictions/{run}/{slug(feature_set)}/{slug(model)}"
 
 
 def model_path(run: str, feature_set: str, model: str) -> str:
