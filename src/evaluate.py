@@ -7,7 +7,7 @@ import pandas as pd
 from pyspark.sql import DataFrame, SparkSession, functions as F
 
 from src import checkpoints, config, plots, report
-from src.features import FEATURE_SETS
+from src.features import FEATURE_SETS, load_splits
 from src.train import BASELINES, STACK, run_id
 
 MODEL_ORDER = ["Linear Regression", "Regression Tree", "Random Forest",
@@ -114,48 +114,185 @@ def log_metrics(scores: pd.DataFrame, max_rows) -> pd.DataFrame:
 
 
 def plot_models(scores: pd.DataFrame):
-    """Test RMSE of every model with each feature set."""
+    """Figure 10: test error of every model with each set of inputs."""
     table = test_table(scores)
     baseline = scores[(scores["split"] == "test") & (scores["model"] == BASELINES[1])]["rmse"].iloc[0]
     rows = np.arange(len(table))[::-1]
-    fig, ax = plt.subplots(figsize=(7.5, 3.8))
-    for i, name in enumerate(FEATURE_SETS):
-        if name not in table:
-            continue
-        ax.scatter(table[name], rows + (1.5 - i) * 0.17, s=60, color=plots.COLORS[i], label=name, zorder=3)
-    ax.axvline(baseline, color=plots.MUTED, linewidth=1, linestyle="--", label="Past average baseline")
+    fig, ax = plt.subplots(figsize=plots.TALL)
+    for i, (name, (color, marker)) in enumerate(plots.EXPERIMENTS.items()):
+        if name in table:
+            ax.scatter(table[name], rows + (1.5 - i) * 0.17, s=55, color=color, marker=marker, zorder=3)
+    ax.axvline(baseline, color=plots.MUTED, linewidth=1, linestyle="--")
     ax.set_yticks(rows, table.index)
-    ax.set(title="Test error by model and inputs (lower is better)", xlabel="RMSE (kWh)")
-    ax.grid(axis="x")
-    fig.legend(*ax.get_legend_handles_labels(), loc="outside lower center", ncols=3)
-    return plots.save(fig, "model_comparison")
-
-
-def plot_predictions(predictions: DataFrame, winner: pd.Series, sample: int = 3000):
-    """Actual against predicted energy on the test set."""
-    points = (pick(predictions, winner).select("Demand", "prediction")
-              .orderBy(F.rand(config.SEED)).limit(sample).toPandas())
-    top = float(points.to_numpy().max())
-    fig, ax = plt.subplots(figsize=(4.6, 4.4))
-    ax.scatter(points["Demand"], points["prediction"], s=10, alpha=0.35, linewidths=0, color=plots.COLORS[0])
-    ax.plot([0, top], [0, top], color=plots.MUTED, linewidth=1, linestyle="--",
-            label="Perfect prediction")
-    ax.legend(loc="upper left")
-    ax.set(title=f"{winner['model']}, test set", xlabel="Actual energy (kWh)", ylabel="Predicted energy (kWh)")
+    ax.set(title="Test error by model and inputs (lower is better)", xlabel="Test RMSE (kWh)")
+    ax.set_xlim(0, 1.05 * max(baseline, np.nanmax(table.to_numpy())))
     ax.grid()
-    return plots.save(fig, "actual_vs_predicted")
+    plots.experiment_legend(fig, table.columns, **{
+        "User's past average (baseline)": {"color": plots.MUTED, "linewidth": 1, "linestyle": "--"}})
+    return plots.save(fig, "10_model_comparison", table.reset_index())
+
+
+def plot_cluster_effect(scores: pd.DataFrame):
+    """Figure 11: change in test error when the user group is added to the inputs."""
+    table = test_table(scores)
+    pairs = {
+        "B basic + cluster": ("A basic", "Without history (B − A)", 0.12),
+        "D basic + cluster + history": ("C basic + history", "With history (D − C)", -0.12),
+    }
+    pairs = {new: pair for new, pair in pairs.items() if new in table and pair[0] in table}
+    if not pairs:
+        return None
+    changes = pd.DataFrame({label: table[new] - table[old] for new, (old, label, _) in pairs.items()})
+    rows = np.arange(len(changes))[::-1]
+    fig, ax = plt.subplots(figsize=plots.WIDE)
+    for new, (_, label, shift) in pairs.items():
+        color, marker = plots.EXPERIMENTS[new]
+        ax.hlines(rows + shift, 0, changes[label], color=color, linewidth=1.5)
+        ax.scatter(changes[label], rows + shift, s=55, color=color, marker=marker, zorder=3, label=label)
+    limit = 1.15 * max(0.05, np.nanmax(changes.abs().to_numpy()))
+    ax.axvline(0, color=plots.INK, linewidth=1)
+    ax.set_yticks(rows, changes.index)
+    ax.set(title="Effect of adding the user group", xlim=(-limit, limit),
+           xlabel="Change in test RMSE (kWh). Left of zero: the user group helps")
+    ax.grid(axis="x")
+    fig.legend(*ax.get_legend_handles_labels(), loc="outside lower center", ncols=2)
+    return plots.save(fig, "11_user_group_effect", changes.reset_index())
+
+
+def plot_overfitting(scores: pd.DataFrame):
+    """Figure 12: training and validation error of each model. A long line means overfitting."""
+    table = overfitting(scores)
+    names = [n for n in FEATURE_SETS if n in table.index.get_level_values("feature_set")]
+    fig, axes = plt.subplots(2, 2, figsize=plots.TALL, sharex=True, sharey=True)
+    for ax, name in zip(axes.flat, FEATURE_SETS):
+        color, marker = plots.EXPERIMENTS[name]
+        ax.set_title(name, fontsize=10)
+        ax.grid(axis="x")
+        if name not in names:
+            continue
+        part = table.loc[name].reindex([m for m in MODEL_ORDER if m != STACK])
+        rows = np.arange(len(part))[::-1]
+        ax.hlines(rows, part["train"], part["validation"], color=color, linewidth=1.5, alpha=0.6)
+        ax.scatter(part["train"], rows, s=45, marker=marker, facecolor="white", edgecolor=color, zorder=3)
+        ax.scatter(part["validation"], rows, s=45, marker=marker, color=color, zorder=3)
+        ax.set_yticks(rows, part.index)
+    axes[0, 0].set_xlim(0, 1.08 * np.nanmax(table[["train", "validation"]].to_numpy()))
+    axes[0, 0].set_ylim(-0.6, len(MODEL_ORDER) - 1.4)
+    for ax in axes[1]:
+        ax.set_xlabel("RMSE (kWh)")
+    style = {"color": plots.MUTED, "marker": "o", "linestyle": ""}
+    fig.legend(handles=[plt.Line2D([], [], label="Training", markerfacecolor="white", **style),
+                        plt.Line2D([], [], label="Validation", **style)],
+               loc="outside lower center", ncols=2)
+    return plots.save(fig, "12_overfitting", table.reset_index())
 
 
 def plot_importance(winner: pd.Series, top: int = 12):
-    """What the winning model relies on most."""
+    """Figure 13: what the best model relies on most."""
     table = pd.read_csv(report.TABLES / "importance.csv")
-    chosen = table[(table["feature_set"] == winner["feature_set"]) & (table["model"] == winner["model"])]
-    chosen = chosen.nlargest(top, "importance").iloc[::-1]
-    fig, ax = plt.subplots(figsize=(6.5, 3.8))
-    ax.barh(chosen["input"], chosen["importance"], height=0.7, color=plots.COLORS[0])
-    ax.set(title=f"Input importance, {winner['model']}", xlabel="Share of total importance")
+    table = table[(table["feature_set"] == winner["feature_set"]) & (table["model"] == winner["model"])]
+    table = table.assign(share=100 * table["importance"], name=table["input"].map(plots.INPUT_NAMES))
+    table = table[table["share"] >= 0.05].nlargest(top, "share")
+    fig, ax = plt.subplots(figsize=plots.TALL)
+    bars = ax.barh(table["name"][::-1], table["share"][::-1], height=0.7, color=plots.PLAIN)
+    ax.bar_label(bars, fmt="%.1f%%", padding=3, fontsize=9, color=plots.MUTED)
+    ax.set(title=f"What the best model relies on ({winner['model']})", xlabel="Share of total importance (%)")
+    ax.margins(x=0.1)
     ax.grid(axis="x")
-    return plots.save(fig, "input_importance")
+    return plots.save(fig, "13_input_importance", table[["name", "input", "share"]])
+
+
+def plot_predictions(predictions: DataFrame, winner: pd.Series):
+    """Figure 14: predicted against actual energy for every test session."""
+    points = pick(predictions, winner).select("Demand", "prediction").toPandas()
+    fig, ax = plt.subplots(figsize=plots.TALL)
+    numbers = plots.density(ax, points["Demand"], points["prediction"], float(points.max().max()))
+    ax.set(title=f"Predicted and actual energy ({winner['model']}, test set)",
+           xlabel="Actual energy (kWh)", ylabel="Predicted energy (kWh)")
+    return plots.save(fig, "14_predicted_and_actual", numbers)
+
+
+def plot_error_by_size(predictions: DataFrame, winner: pd.Series, bin_kwh: int = 10):
+    """Figure 15: average error by session size.
+
+    Any model that is not perfect pulls predictions towards the mean, so some
+    overestimation on the left and underestimation on the right is expected.
+    """
+    size = F.least(F.floor(F.col("Demand") / bin_kwh) * bin_kwh, F.lit(60))
+    bins = (
+        pick(predictions, winner).groupBy(size.cast("int").alias("from_kwh"))
+        .agg(F.count("*").alias("sessions"), F.avg(F.col("prediction") - F.col("Demand")).alias("mean_error"))
+        .orderBy("from_kwh").toPandas()
+    )
+    labels = [f"{b}–{b + bin_kwh}" if b < 60 else "60+" for b in bins["from_kwh"]]
+    fig, ax = plt.subplots(figsize=plots.WIDE)
+    bars = ax.bar([f"{t}\n({n:,})" for t, n in zip(labels, bins["sessions"])], bins["mean_error"],
+                  width=0.75, color=plots.PLAIN)
+    ax.bar_label(bars, fmt="%+.1f", padding=3, fontsize=9, color=plots.MUTED)
+    ax.axhline(0, color=plots.INK, linewidth=1)
+    ax.margins(y=0.15)
+    ax.set(title=f"Average error by session size ({winner['model']}, test set)",
+           xlabel="Actual energy (kWh), with the number of sessions", ylabel="Predicted − actual (kWh)")
+    ax.grid(axis="y")
+    return plots.save(fig, "15_error_by_session_size", bins)
+
+
+def plot_error_by_history(spark: SparkSession, predictions: DataFrame, winner: pd.Series):
+    """Figure 16: test error by the number of earlier sessions that the user had."""
+    steps = [(0, "0"), (1, "1–2"), (3, "3–5"), (6, "6–10"), (11, "11–20"), (21, "21–50"), (51, "51+")]
+    group = F.lit(0)
+    for i, (start, _) in enumerate(steps):
+        group = F.when(F.col("past_sessions") >= start, i).otherwise(group)
+    past = load_splits(spark)[2].select("SessionID", group.alias("step"))
+    series = {
+        winner["model"]: pick(predictions, winner),
+        "User's past average (baseline)": pick(
+            predictions, pd.Series({"feature_set": "Baseline", "model": BASELINES[1]})),
+    }
+    errors = pd.concat([
+        part.join(past, "SessionID").groupBy("step")
+        .agg(F.count("*").alias("sessions"), F.avg(F.abs(F.col("prediction") - F.col("Demand"))).alias("mae"))
+        .toPandas().assign(model=name) for name, part in series.items()
+    ]).sort_values(["model", "step"])
+    errors["past_sessions"] = [steps[i][1] for i in errors["step"]]
+    counts = errors.drop_duplicates("step").sort_values("step")
+    place = {step: i for i, step in enumerate(counts["step"])}
+    fig, ax = plt.subplots(figsize=plots.WIDE)
+    styles = [{"color": plots.PLAIN}, {"color": plots.MUTED, "linestyle": "--", "linewidth": 1}]
+    for name, style in zip(series, styles):
+        part = errors[errors["model"] == name]
+        ax.plot(part["step"].map(place), part["mae"], marker="o", label=name, **style)
+    ax.set_xticks(range(len(counts)), [f"{r.past_sessions}\n({r.sessions:,})" for r in counts.itertuples()])
+    ax.set_ylim(bottom=0)
+    ax.set(title="Test error by how much history a user has",
+           xlabel="Past sessions of the user, with the number of test sessions", ylabel="MAE (kWh)")
+    ax.grid(axis="y")
+    fig.legend(*ax.get_legend_handles_labels(), loc="outside lower center", ncols=2)
+    return plots.save(fig, "16_error_by_history", errors[["model", "past_sessions", "sessions", "mae"]])
+
+
+def plot_literature(comparison: pd.DataFrame):
+    """Figure 17: R2 next to the published papers that report it."""
+    table = comparison.dropna(subset=["r2"]).copy()
+    table["own"] = table["paper"].str.startswith("This project")
+    table = table.sort_values(["own", "r2"], ascending=[False, False])
+    source = [
+        "This project" if r.own else f"{r.data} ({int(r.year)})" for r in table.itertuples()
+    ]
+    rows = np.arange(len(table))[::-1]
+    colors = [plots.PLAIN if own else plots.MUTED for own in table["own"]]
+    fig, ax = plt.subplots(figsize=plots.TALL)
+    ax.hlines(rows, 0, table["r2"], color=colors, linewidth=1.5, alpha=0.5)
+    ax.scatter(table["r2"], rows, s=55, color=colors, zorder=3)
+    for value, row in zip(table["r2"], rows):
+        ax.annotate(f"{value:.2f}", (value, row), xytext=(8 if value >= 0 else -8, 0), textcoords="offset points",
+                    ha="left" if value >= 0 else "right", va="center", fontsize=9, color=plots.MUTED)
+    ax.set_yticks(rows, [f"{m}, {s}" for m, s in zip(table["model"], source)], fontsize=9)
+    ax.axvline(0, color=plots.INK, linewidth=1)
+    ax.margins(x=0.12)
+    ax.set(title="R² compared with published papers", xlabel="R² on the test set (higher is better)")
+    ax.grid(axis="x")
+    return plots.save(fig, "17_literature", table[["paper", "year", "data", "model", "r2"]])
 
 
 def save_predictions(predictions: DataFrame, winner: pd.Series) -> None:
@@ -173,14 +310,18 @@ def run(spark: SparkSession, max_rows=config.MAX_ROWS) -> dict:
     log_metrics(scores, max_rows)
     comparison = compare_literature(scores, winner)
     plot_models(scores)
-    plot_predictions(predictions, winner)
+    plot_cluster_effect(scores)
+    plot_overfitting(scores)
     plot_importance(winner)
+    plot_predictions(predictions, winner)
+    plot_error_by_size(predictions, winner)
+    plot_error_by_history(spark, predictions, winner)
+    plot_literature(comparison)
     history = score_by_history(predictions, winner)
     save_predictions(predictions, winner)
     report.save_table(scores, "scores")
-    for metric in ("rmse", "mae", "r2"):
+    for metric in ("mae", "r2"):
         report.save_table(test_table(scores, metric).reset_index(), f"test_{metric}")
-    report.save_table(overfitting(scores).reset_index(), "overfitting")
     report.save_table(pick(scores, winner), "best_model")
     report.save_table(history, "best_model_by_history")
     report.save_table(comparison, "literature_comparison")

@@ -54,9 +54,9 @@ The notebooks take the number of rows from `MAX_ROWS` in `src/config.py`. The fi
 All results are saved as text files, together with the figures:
 
 - `results/report.txt`: all tables of the last run in one readable file.
-- `results/tables`: each table as a CSV, including the numbers behind every figure.
+- `results/tables`: each table as a CSV, including the numbers behind every figure under the same name.
 - `results/metrics.csv`: the scores of every run so far.
-- `results/figures`: the figures.
+- `results/figures`: 17 numbered figures. 1–7 describe the data, 8–9 the user groups, 10–13 the models, 14–16 the errors, and 17 the comparison with published papers.
 - `results/run_log.txt`: the progress of every run.
 - `results/literature.csv`: the published results used for comparison.
 

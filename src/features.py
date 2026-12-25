@@ -5,6 +5,7 @@ time, duration and energy are never used. Earlier sessions count only if they
 had already ended.
 """
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 from pyspark.ml import Pipeline
 from pyspark.ml.clustering import KMeans
@@ -176,17 +177,100 @@ def describe_clusters(groups: DataFrame) -> pd.DataFrame:
     )
 
 
+def plot_growth(train: DataFrame, validation: DataFrame, test: DataFrame):
+    """Figure 5: sessions per month, with the dates where the data is split."""
+    parts = {"Training": train, "Validation": validation, "Test": test}
+    months = pd.concat([
+        part.groupBy(F.date_format("StartDatetime", "yyyy-MM").alias("month")).count().toPandas()
+        .assign(split=name) for name, part in parts.items()
+    ])
+    table = months.pivot_table(index="month", columns="split", values="count", fill_value=0).reindex(
+        columns=list(parts), fill_value=0)
+    table.index = pd.PeriodIndex(table.index, freq="M")
+    table = table.reindex(pd.period_range(table.index.min(), table.index.max(), freq="M"), fill_value=0)
+
+    def position(moment) -> float:
+        """Place a date on the axis, where month n covers n - 0.5 to n + 0.5."""
+        share = (moment.day - 1 + moment.hour / 24) / moment.days_in_month
+        return table.index.get_loc(moment.to_period("M")) - 0.5 + share
+
+    total = table.sum(axis=1)
+    fig, ax = plt.subplots(figsize=plots.WIDE)
+    ax.bar(range(len(table)), total, width=0.75, color=plots.PLAIN)
+    ax.set_ylim(0, total.max() * 1.18)
+    edges = [-0.5]
+    for part in (validation, test):
+        first = pd.Timestamp(part.agg(F.date_format(F.min("StartDatetime"), "yyyy-MM-dd HH:mm:ss")).first()[0])
+        edges.append(position(first))
+        ax.axvline(edges[-1], ymax=0.91, color=plots.INK, linewidth=1, linestyle="--")
+    edges.append(len(table) - 0.5)
+    for name, left, right in zip(parts, edges, edges[1:]):
+        ax.text((left + right) / 2, total.max() * 1.1, name, ha="center", fontsize=9)
+    ax.set_xticks(range(len(table)), [m.strftime("%b\n%Y" if i == 0 or m.month == 1 else "%b")
+                                      for i, m in enumerate(table.index)])
+    ax.set(title="Sessions per month and the time split", xlabel="Month", ylabel="Sessions")
+    ax.grid(axis="y")
+    return plots.save(fig, "05_sessions_by_month", table.rename_axis("month").reset_index())
+
+
+def plot_history(train: DataFrame):
+    """Figure 7: does a user's past average predict the next session? Training data only."""
+    points = train.filter("has_history = 1").select("avg_past_demand", "Demand").toPandas()
+    fig, ax = plt.subplots(figsize=plots.TALL)
+    top = float(points.max().max()) if len(points) else 1.0
+    numbers = plots.density(ax, points["avg_past_demand"], points["Demand"], top)
+    ax.set(title=f"Past average and next session (correlation {points.corr().iloc[0, 1]:.2f})",
+           xlabel="User's average past energy (kWh)", ylabel="Energy of the next session (kWh)")
+    return plots.save(fig, "07_history_and_energy", numbers)
+
+
 def plot_k(scores: pd.DataFrame, best_k: int):
-    """Elbow and silhouette plots, side by side."""
-    fig, axes = plt.subplots(1, 2, figsize=(9, 3.2))
-    for ax, column, title in ((axes[0], "wss", "Elbow: within-group error"),
-                              (axes[1], "silhouette", "Silhouette score")):
-        ax.plot(scores["k"], scores[column], marker="o", markersize=6, color=plots.COLORS[0])
-        ax.axvline(best_k, color=plots.AXIS, linewidth=1)
-        ax.set(title=title, xlabel=f"Number of groups (chosen: {best_k})")
+    """Figure 8: elbow and silhouette plots, side by side."""
+    fig, axes = plt.subplots(1, 2, figsize=plots.WIDE)
+    for ax, column, title, label in (
+        (axes[0], "wss", "Elbow method", "Error within groups"),
+        (axes[1], "silhouette", "Silhouette method", "Silhouette score"),
+    ):
+        ax.plot(scores["k"], scores[column], marker="o", color=plots.PLAIN)
+        ax.axvline(best_k, color=plots.INK, linewidth=1, linestyle="--")
+        ax.set(title=title, xlabel=f"Number of groups (chosen: {best_k})", ylabel=label)
         ax.set_xticks(scores["k"])
+        ax.set_ylim(0, 1.08 * scores[column].max())
         ax.grid(axis="y")
-    return plots.save(fig, "choose_k")
+    return plots.save(fig, "08_number_of_groups", scores)
+
+
+def plot_clusters(groups: DataFrame):
+    """Figure 9: how far each group is from the average user, per habit."""
+    names = {
+        "hour_sin": "Plugs in\naround 6:00", "hour_cos": "Plugs in\naround 0:00",
+        "sessions_per_week": "Sessions\nper week", "weekend_share": "Weekend\nsessions",
+        "fast_share": "Fast\ncharging", "residential_share": "Residential\nlocations",
+    }
+    overall = groups.agg(*[F.avg(c).alias(f"{c}_m") for c in names],
+                         *[F.stddev(c).alias(f"{c}_s") for c in names]).first()
+    table = (
+        groups.groupBy(F.concat(F.lit("g"), F.col("group")).alias("cluster"))
+        .agg(F.count("*").alias("users"), *[F.avg(c).alias(c) for c in names])
+        .orderBy("cluster").toPandas()
+    )
+    for c in names:
+        table[c] = (table[c] - overall[f"{c}_m"]) / (overall[f"{c}_s"] or 1)
+    values = table[list(names)].to_numpy()
+    limit = max(1.0, abs(values).max())
+    fig, ax = plt.subplots(figsize=plots.WIDE)
+    cells = ax.pcolormesh(values, cmap=plots.ABOVE_BELOW, vmin=-limit, vmax=limit, edgecolors="white", linewidth=2)
+    for (row, column), value in np.ndenumerate(values):
+        ax.text(column + 0.5, row + 0.5, f"{value:+.1f}", ha="center", va="center", fontsize=9,
+                color="white" if abs(value) > 0.65 * limit else plots.INK)
+    ax.invert_yaxis()
+    ax.set_xticks([i + 0.5 for i in range(len(names))], names.values(), fontsize=9)
+    ax.set_yticks([i + 0.5 for i in range(len(table))], [f"{r.cluster} ({r.users:,} users)" for r in table.itertuples()])
+    ax.set(title="Habits of each user group", xlabel="Charging habit", ylabel="User group")
+    ax.tick_params(length=0)
+    ax.spines[:].set_visible(False)
+    fig.colorbar(cells, ax=ax, label="Below or above the average user\n(standard deviations)").outline.set_visible(False)
+    return plots.save(fig, "09_group_habits", table)
 
 
 def save_splits(train: DataFrame, validation: DataFrame, test: DataFrame) -> None:
@@ -219,12 +303,14 @@ def run(df: DataFrame) -> dict:
     groups = groups.cache()
     save_splits(*(add_cluster(part, groups) for part in (train, validation, test)))
     report.save_table(describe_splits(df.sparkSession), "split_sizes")
+    plot_growth(train, validation, test)
+    plot_history(train)
     if best_k:
         plot_k(scores, best_k)
+        plot_clusters(groups)
     else:
         print("Too few users to form groups in this run, so the cluster input is empty.")
     clusters = describe_clusters(groups)
-    report.save_table(scores, "choose_k")
     report.save_table(clusters, "clusters")
     groups.unpersist()
     data.unpersist()

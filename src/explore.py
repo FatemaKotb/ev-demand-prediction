@@ -34,61 +34,113 @@ def demand_by(df: DataFrame, column) -> pd.DataFrame:
     )
 
 
-def plot_demand(df: DataFrame, bin_kwh: int = 2):
-    """Histogram of energy per session."""
+def quartiles(df: DataFrame, column) -> pd.DataFrame:
+    """Sessions and the spread of energy for each value of a column."""
+    q = F.percentile("Demand", F.array(*[F.lit(p) for p in (0.05, 0.25, 0.5, 0.75, 0.95)]))
+    return (
+        df.groupBy(column).agg(F.count("*").alias("sessions"), q.alias("q"))
+        .select("*", *[F.col("q")[i].alias(n) for i, n in enumerate(("p5", "p25", "median", "p75", "p95"))])
+        .drop("q").toPandas()
+    )
+
+
+def plot_energy(df: DataFrame, bin_kwh: int = 2):
+    """Figure 1: energy per session, for slow and fast chargers."""
     bins = (
-        df.groupBy((F.floor(F.col("Demand") / bin_kwh) * bin_kwh).alias("kwh"))
-        .count().orderBy("kwh").toPandas()
+        df.groupBy("ChargerType", (F.floor(F.col("Demand") / bin_kwh) * bin_kwh).alias("kwh"))
+        .count().orderBy("ChargerType", "kwh").toPandas()
     )
-    report.save_table(bins, "demand_histogram")
-    fig, ax = plt.subplots(figsize=(7, 3.4))
-    ax.bar(bins["kwh"], bins["count"], width=bin_kwh * 0.9, align="edge", color=plots.COLORS[0])
-    ax.set(title="Energy per session", xlabel="Energy (kWh)", ylabel="Sessions")
-    ax.grid(axis="y")
-    return plots.save(fig, "demand_histogram")
-
-
-def plot_demand_by_hour(df: DataFrame):
-    """Mean energy and number of sessions by plug-in hour."""
-    hours = demand_by(df, F.hour("StartDatetime").alias("hour")).sort_values("hour")
-    report.save_table(hours, "demand_by_hour")
-    fig, axes = plt.subplots(1, 2, figsize=(9, 3.2), sharex=True)
-    axes[0].plot(hours["hour"], hours["mean_kwh"], color=plots.COLORS[0])
-    axes[0].set(title="Mean energy per session", xlabel="Plug-in hour", ylabel="kWh")
-    axes[1].bar(hours["hour"], hours["sessions"], color=plots.COLORS[0])
-    axes[1].set(title="Number of sessions", xlabel="Plug-in hour", ylabel="Sessions")
-    for ax in axes:
-        ax.set_xticks(range(0, 24, 4))
-        ax.set_ylim(bottom=0)
+    bins["share"] = 100 * bins["count"] / bins.groupby("ChargerType")["count"].transform("sum")
+    medians = quartiles(df, "ChargerType").set_index("ChargerType")
+    fig, axes = plt.subplots(2, 1, figsize=plots.TALL, sharex=True, sharey=True)
+    for ax, (kind, color) in zip(axes, plots.CHARGERS.items()):
+        part = bins[bins["ChargerType"] == kind]
+        ax.bar(part["kwh"], part["share"], width=bin_kwh * 0.9, align="edge", color=color)
+        ax.set(title=f"{plots.CHARGER_NAMES[kind]} ({part['count'].sum():,} sessions)", ylabel="Sessions (%)")
+        if kind in medians.index:
+            median = medians.loc[kind, "median"]
+            ax.axvline(median, color=plots.INK, linewidth=1, linestyle="--")
+            ax.annotate(f"median {median:.1f} kWh", (median, 1), xycoords=("data", "axes fraction"),
+                        xytext=(5, -4), textcoords="offset points", va="top", fontsize=9)
         ax.grid(axis="y")
-    return plots.save(fig, "demand_by_hour")
+    axes[1].set(xlabel="Energy per session (kWh)")
+    axes[1].set_xlim(left=0)
+    return plots.save(fig, "01_energy_by_charger_type", bins)
 
 
-def plot_demand_by_location(df: DataFrame):
-    """Mean energy by location type, with the number of sessions in the label."""
-    places = demand_by(df, "Location").sort_values("mean_kwh")
-    report.save_table(places.iloc[::-1], "demand_by_location")
-    labels = [f"{r.Location} ({r.sessions:,})" for r in places.itertuples()]
-    fig, ax = plt.subplots(figsize=(7, 4.4))
-    ax.barh(labels, places["mean_kwh"], height=0.7, color=plots.COLORS[0])
-    ax.set(title="Mean energy by location (sessions in brackets)", xlabel="kWh per session")
-    ax.grid(axis="x")
-    return plots.save(fig, "demand_by_location")
-
-
-def plot_sessions_by_month(df: DataFrame):
-    """Sessions per month, which shows how usage changes over the year."""
-    months = (
-        df.groupBy(F.date_format("StartDatetime", "yyyy-MM").alias("month"))
-        .count().orderBy("month").toPandas()
-    )
-    report.save_table(months, "sessions_by_month")
-    fig, ax = plt.subplots(figsize=(7, 3.2))
-    ax.bar(months["month"], months["count"], width=0.7, color=plots.COLORS[0])
-    ax.set(title="Sessions per month", ylabel="Sessions")
-    ax.tick_params(axis="x", rotation=45)
+def plot_energy_by_hour(df: DataFrame):
+    """Figure 2: energy by plug-in hour, as median and middle half of the sessions."""
+    hours = quartiles(df, F.hour("StartDatetime").alias("hour")).sort_values("hour")
+    fig, ax = plt.subplots(figsize=plots.WIDE)
+    ax.fill_between(hours["hour"], hours["p25"], hours["p75"], color=plots.PLAIN, alpha=0.18,
+                    linewidth=0, label="Middle 50% of sessions")
+    ax.plot(hours["hour"], hours["median"], color=plots.PLAIN, marker="o", markersize=4, label="Median")
+    ax.set(title="Energy by plug-in hour", xlabel="Plug-in hour", ylabel="Energy per session (kWh)",
+           xticks=range(0, 24, 3))
+    ax.set_ylim(bottom=0)
     ax.grid(axis="y")
-    return plots.save(fig, "sessions_by_month")
+    fig.legend(*ax.get_legend_handles_labels(), loc="outside lower center", ncols=2)
+    return plots.save(fig, "02_energy_by_hour", hours)
+
+
+def plot_energy_by_location(df: DataFrame):
+    """Figure 3: energy by location. The whiskers cover 90% of the sessions."""
+    places = quartiles(df, "Location").sort_values("median")
+    boxes = [
+        {"label": f"{r.Location.capitalize()} ({r.sessions:,})", "whislo": r.p5, "q1": r.p25,
+         "med": r.median, "q3": r.p75, "whishi": r.p95}
+        for r in places.itertuples()
+    ]
+    fig, ax = plt.subplots(figsize=plots.TALL)
+    ax.bxp(boxes, orientation="horizontal", showfliers=False, widths=0.6, patch_artist=True,
+           boxprops={"facecolor": plots.PLAIN, "edgecolor": "none", "alpha": 0.45},
+           medianprops={"color": plots.INK, "linewidth": 2}, capprops={"linewidth": 0},
+           whiskerprops={"color": plots.PLAIN, "linewidth": 1.5})
+    ax.set(title="Energy by location (sessions in brackets)",
+           xlabel="Energy per session (kWh). Box: middle 50%, whiskers: 5% to 95%")
+    ax.set_xlim(left=0)
+    ax.grid(axis="x")
+    return plots.save(fig, "03_energy_by_location", places.iloc[::-1])
+
+
+def plot_charging_times(df: DataFrame):
+    """Figure 4: when people plug in."""
+    counts = (
+        df.groupBy(F.weekday("StartDatetime").alias("weekday"), F.hour("StartDatetime").alias("hour"))
+        .count().orderBy("weekday", "hour").toPandas()
+    )
+    grid = counts.pivot(index="weekday", columns="hour", values="count").reindex(
+        index=range(7), columns=range(24)).fillna(0)
+    fig, ax = plt.subplots(figsize=plots.WIDE)
+    cells = ax.pcolormesh(range(24), range(7), grid.to_numpy(), cmap=plots.DENSITY, edgecolors="white",
+                          linewidth=1, vmin=0)
+    ax.invert_yaxis()
+    ax.set(title="When people plug in", xlabel="Plug-in hour", ylabel="Weekday", xticks=range(0, 24, 3))
+    ax.set_yticks(range(7), ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])
+    ax.tick_params(length=0)
+    ax.spines[:].set_visible(False)
+    fig.colorbar(cells, ax=ax, label="Sessions").outline.set_visible(False)
+    return plots.save(fig, "04_charging_times", counts)
+
+
+def plot_sessions_per_user(df: DataFrame):
+    """Figure 6: how much history users have. Each bar covers twice the range of the last."""
+    users = df.groupBy("UserID").agg(F.count("*").alias("sessions"))
+    step = F.floor(F.log2("sessions")).cast("int")
+    bins = users.groupBy(step.alias("step")).agg(F.count("*").alias("users")).orderBy("step").toPandas()
+    bins = bins.set_index("step").reindex(range(int(bins["step"].max()) + 1), fill_value=0).reset_index()
+    bins["sessions"] = ["1" if s == 0 else f"{2 ** s}–{2 ** (s + 1) - 1}" for s in bins["step"]]
+    fig, ax = plt.subplots(figsize=plots.WIDE)
+    bars = ax.bar(bins["sessions"], bins["users"], width=0.75, color=plots.PLAIN)
+    ax.bar_label(bars, labels=[f"{n:,}" for n in bins["users"]], padding=2, fontsize=9, color=plots.MUTED)
+    ax.set(title="Sessions per user", xlabel="Sessions per user (each bar covers twice the range of the last)",
+           ylabel="Users")
+    ax.grid(axis="y")
+    return plots.save(fig, "06_sessions_per_user", bins[["sessions", "users"]])
+
+
+FIGURES = (plot_energy, plot_energy_by_hour, plot_energy_by_location, plot_charging_times,
+           plot_sessions_per_user)
 
 
 def run(df: DataFrame) -> pd.Series:
@@ -97,7 +149,7 @@ def run(df: DataFrame) -> pd.Series:
     facts = summary(df)
     report.save_table(facts.rename_axis("fact").reset_index(), "data_summary")
     report.save_table(demand_by(df, "ChargerType"), "demand_by_charger_type")
-    for plot in (plot_demand, plot_demand_by_hour, plot_demand_by_location, plot_sessions_by_month):
+    for plot in FIGURES:
         plot(df)
     df.unpersist()
     return facts
