@@ -33,10 +33,8 @@ def main() -> None:
     stage("2. Explore")
     print(explore.run(data).to_string())
 
-    stage("3. Build inputs, split and group users")
-    groups = features.run(data)
-    if groups["best_k"]:
-        print(groups["user_groups"].to_string(index=False))
+    stage("3. Build inputs and split")
+    print(features.run(data).to_string(index=False))
 
     stage("4. Train")
     train.run(spark, max_rows=max_rows)

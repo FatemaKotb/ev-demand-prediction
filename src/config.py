@@ -33,10 +33,6 @@ UNKNOWN_USER_ID = 0
 TRAIN_SHARE = 0.70
 VALIDATION_SHARE = 0.15
 
-# User groups (K-means)
-K_VALUES = range(2, 9)
-MIN_SESSIONS_FOR_GROUP = 3
-
 TARGET = "Demand"
 
 _run = "full" if MAX_ROWS is None else f"test_{MAX_ROWS}_rows"

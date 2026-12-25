@@ -13,13 +13,10 @@ PLAIN = "#257de0"
 CHARGERS = {"0": "#84b9f3", "1": "#0f4a96"}
 EXPERIMENTS = {
     "A basic": ("#6a4ce2", "o"),
-    "B basic + user group": ("#f47230", "s"),
-    "C basic + history": ("#00a888", "^"),
-    "D basic + user group + history": ("#b02a6b", "D"),
+    "B basic + history": ("#00a888", "^"),
 }
 INK, MUTED, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 DENSITY = LinearSegmentedColormap.from_list("density", ["#cce3fd", "#257de0", "#0e3d7e"])
-ABOVE_BELOW = LinearSegmentedColormap.from_list("above_below", ["#2370cd", "#efefef", "#ec4647"])
 
 # The only two figure sizes.
 WIDE, TALL = (7.5, 3.8), (7.5, 5.2)
@@ -35,7 +32,6 @@ INPUT_NAMES = {
     "ChargerCompany": "Own or other company",
     "ChargerACDC": "AC or DC charger",
     "Location": "Location type",
-    "user_group": "User group",
     "past_sessions": "Number of past sessions",
     "has_history": "Has past sessions",
     "avg_past_demand": "Average past energy",

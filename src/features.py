@@ -1,16 +1,11 @@
-"""Stage 3: build the inputs, split by time, and group the users.
+"""Stage 3: build the inputs and split by time.
 
 Every input must be known when the car plugs in. The current session's end
 time, duration and energy are never used. Earlier sessions count only if they
 had already ended.
 """
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
-from pyspark.ml import Pipeline
-from pyspark.ml.clustering import KMeans
-from pyspark.ml.evaluation import ClusteringEvaluator
-from pyspark.ml.feature import StandardScaler, VectorAssembler
 from pyspark.sql import DataFrame, SparkSession, Window, functions as F
 
 from src import config, plots, report
@@ -21,21 +16,12 @@ HISTORY = [
     "past_sessions", "has_history", "avg_past_demand", "min_past_demand",
     "max_past_demand", "last_demand", "days_since_last",
 ]
-USER_GROUP = ["user_group"]
 
-# The four experiments: does the user group help, and does it add to history?
+# The two experiments: does a user's charging history improve the predictions?
 FEATURE_SETS = {
     "A basic": (BASIC_NUMERIC, BASIC_CATEGORICAL),
-    "B basic + user group": (BASIC_NUMERIC, BASIC_CATEGORICAL + USER_GROUP),
-    "C basic + history": (BASIC_NUMERIC + HISTORY, BASIC_CATEGORICAL),
-    "D basic + user group + history": (BASIC_NUMERIC + HISTORY, BASIC_CATEGORICAL + USER_GROUP),
+    "B basic + history": (BASIC_NUMERIC + HISTORY, BASIC_CATEGORICAL),
 }
-
-# Places where people stay overnight, as grouped in the dataset paper.
-RESIDENTIAL = ["accommodation", "apartment", "hotel", "camping", "resort"]
-PROFILE = ["hour_sin", "hour_cos", "sessions_per_week", "weekend_share",
-           "fast_share", "residential_share"]
-NO_GROUP = "none"
 
 
 def add_time_inputs(df: DataFrame) -> DataFrame:
@@ -90,7 +76,7 @@ def add_history(df: DataFrame) -> DataFrame:
 
 
 def build(df: DataFrame) -> DataFrame:
-    """Add every input except the user group, which needs the split first."""
+    """Add every input."""
     return add_history(add_time_inputs(df))
 
 
@@ -104,76 +90,6 @@ def split_by_time(df: DataFrame) -> tuple[DataFrame, DataFrame, DataFrame]:
         df.filter(seconds <= a),
         df.filter((seconds > a) & (seconds <= b)),
         df.filter(seconds > b),
-    )
-
-
-def user_profiles(train: DataFrame) -> DataFrame:
-    """Charging habits per user, from training sessions only and without energy."""
-    weeks = (F.max(F.unix_timestamp("StartDatetime"))
-             - F.min(F.unix_timestamp("StartDatetime"))) / (7 * 86400)
-    return (
-        train.groupBy("UserID")
-        .agg(
-            F.count("*").alias("sessions"),
-            F.avg("hour_sin").alias("hour_sin"),
-            F.avg("hour_cos").alias("hour_cos"),
-            (F.count("*") / F.greatest(weeks, F.lit(1.0))).alias("sessions_per_week"),
-            F.avg("is_weekend").alias("weekend_share"),
-            F.avg((F.col("ChargerType") == "1").cast("double")).alias("fast_share"),
-            F.avg(F.col("Location").isin(RESIDENTIAL).cast("double")).alias("residential_share"),
-        )
-        .filter(F.col("sessions") >= config.MIN_SESSIONS_FOR_GROUP)
-    )
-
-
-def choose_k(profiles: DataFrame):
-    """Try each k. Returns the scores, the best k by silhouette and the groups.
-
-    Tiny test runs may have too few users to group. Then best_k is 0.
-    """
-    users = profiles.count()
-    if users <= min(config.K_VALUES):
-        empty = pd.DataFrame(columns=["k", "silhouette", "wss"])
-        return empty, 0, profiles.withColumn("group", F.lit(0)).limit(0)
-    scaler = Pipeline(stages=[
-        VectorAssembler(inputCols=PROFILE, outputCol="raw"),
-        StandardScaler(inputCol="raw", outputCol="scaled", withMean=True),
-    ]).fit(profiles)
-    # Ordered in one partition, so K-means starts from the same points every run.
-    scaled = scaler.transform(profiles).coalesce(1).sortWithinPartitions("UserID").cache()
-    evaluator = ClusteringEvaluator(featuresCol="scaled", predictionCol="group")
-    scores, models = [], {}
-    for k in config.K_VALUES:
-        if k >= users:
-            break
-        model = KMeans(featuresCol="scaled", predictionCol="group", k=k, seed=config.SEED).fit(scaled)
-        models[k] = model
-        scores.append({
-            "k": k,
-            "silhouette": evaluator.evaluate(model.transform(scaled)),
-            "wss": model.summary.trainingCost,
-        })
-    scores = pd.DataFrame(scores)
-    best_k = int(scores.loc[scores["silhouette"].idxmax(), "k"])
-    groups = models[best_k].transform(scaled)
-    return scores, best_k, groups
-
-
-def add_user_group(df: DataFrame, groups: DataFrame) -> DataFrame:
-    """Attach the user group. Users without a profile get their own label."""
-    labels = groups.select("UserID", F.concat(F.lit("g"), F.col("group")).alias("user_group"))
-    return df.join(F.broadcast(labels), "UserID", "left").fillna({"user_group": NO_GROUP})
-
-
-def describe_groups(groups: DataFrame) -> pd.DataFrame:
-    """Average habits of each group."""
-    hour = F.pmod(F.atan2(F.avg("hour_sin"), F.avg("hour_cos")) * 24 / (2 * F.pi()), F.lit(24.0))
-    return (
-        groups.groupBy(F.concat(F.lit("g"), F.col("group")).alias("user_group"))
-        .agg(F.count("*").alias("users"), F.sum("sessions").alias("training sessions"),
-             F.round(hour, 1).alias("typical hour"),
-             *[F.round(F.avg(c), 2).alias(c.replace("_", " ")) for c in PROFILE[2:]])
-        .orderBy("user_group").toPandas()
     )
 
 
@@ -226,55 +142,6 @@ def plot_history(train: DataFrame):
     return plots.save(fig, "07_history_and_energy", numbers)
 
 
-def plot_k(scores: pd.DataFrame, best_k: int):
-    """Figure 8: elbow and silhouette plots, side by side."""
-    fig, axes = plt.subplots(1, 2, figsize=plots.WIDE)
-    for ax, column, title, label in (
-        (axes[0], "wss", "Elbow method", "Error within groups"),
-        (axes[1], "silhouette", "Silhouette method", "Silhouette score"),
-    ):
-        ax.plot(scores["k"], scores[column], marker="o", color=plots.PLAIN)
-        ax.axvline(best_k, color=plots.INK, linewidth=1, linestyle="--")
-        ax.set(title=title, xlabel=f"Number of groups (chosen: {best_k})", ylabel=label)
-        ax.set_xticks(scores["k"])
-        ax.set_ylim(0, 1.08 * scores[column].max())
-        ax.grid(axis="y")
-    return plots.save(fig, "08_number_of_groups", scores)
-
-
-def plot_groups(groups: DataFrame):
-    """Figure 9: how far each group is from the average user, per habit."""
-    names = {
-        "hour_sin": "Plugs in\naround 6:00", "hour_cos": "Plugs in\naround 0:00",
-        "sessions_per_week": "Sessions\nper week", "weekend_share": "Weekend\nsessions",
-        "fast_share": "Fast\ncharging", "residential_share": "Residential\nlocations",
-    }
-    overall = groups.agg(*[F.avg(c).alias(f"{c}_m") for c in names],
-                         *[F.stddev(c).alias(f"{c}_s") for c in names]).first()
-    table = (
-        groups.groupBy(F.concat(F.lit("g"), F.col("group")).alias("user_group"))
-        .agg(F.count("*").alias("users"), *[F.avg(c).alias(c) for c in names])
-        .orderBy("user_group").toPandas()
-    )
-    for c in names:
-        table[c] = (table[c] - overall[f"{c}_m"]) / (overall[f"{c}_s"] or 1)
-    values = table[list(names)].to_numpy()
-    limit = max(1.0, abs(values).max())
-    fig, ax = plt.subplots(figsize=plots.WIDE)
-    cells = ax.pcolormesh(values, cmap=plots.ABOVE_BELOW, vmin=-limit, vmax=limit, edgecolors="white", linewidth=2)
-    for (row, column), value in np.ndenumerate(values):
-        ax.text(column + 0.5, row + 0.5, f"{value:+.1f}", ha="center", va="center", fontsize=9,
-                color="white" if abs(value) > 0.65 * limit else plots.INK)
-    ax.invert_yaxis()
-    ax.set_xticks([i + 0.5 for i in range(len(names))], names.values(), fontsize=9)
-    ax.set_yticks([i + 0.5 for i in range(len(table))], [f"{r.user_group} ({r.users:,} users)" for r in table.itertuples()])
-    ax.set(title="Habits of each user group", xlabel="Charging habit", ylabel="User group")
-    ax.tick_params(length=0)
-    ax.spines[:].set_visible(False)
-    fig.colorbar(cells, ax=ax, label="Below or above the average user\n(standard deviations)").outline.set_visible(False)
-    return plots.save(fig, "09_group_habits", table)
-
-
 def save_splits(train: DataFrame, validation: DataFrame, test: DataFrame) -> None:
     for name, part in (("train", train), ("validation", validation), ("test", test)):
         part.write.mode("overwrite").parquet(f"{config.run_data()}/{name}")
@@ -297,23 +164,13 @@ def describe_splits(spark: SparkSession) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def run(df: DataFrame) -> dict:
-    """Run the whole stage, save the three splits and return what to report."""
+def run(df: DataFrame) -> pd.DataFrame:
+    """Run the whole stage, save the three splits and return their sizes."""
     data = build(df).cache()
     train, validation, test = split_by_time(data)
-    scores, best_k, groups = choose_k(user_profiles(train))
-    groups = groups.cache()
-    save_splits(*(add_user_group(part, groups) for part in (train, validation, test)))
-    report.save_table(describe_splits(df.sparkSession), "split_sizes")
+    save_splits(train, validation, test)
+    sizes = report.save_table(describe_splits(df.sparkSession), "split_sizes")
     plot_growth(train, validation, test)
     plot_history(train)
-    if best_k:
-        plot_k(scores, best_k)
-        plot_groups(groups)
-    else:
-        print("Too few users to form groups in this run, so the user group input is empty.")
-    table = describe_groups(groups)
-    report.save_table(table, "user_groups")
-    groups.unpersist()
     data.unpersist()
-    return {"k_scores": scores, "best_k": best_k, "user_groups": table}
+    return sizes

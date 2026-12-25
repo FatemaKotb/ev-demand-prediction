@@ -36,7 +36,7 @@ STACK_FOLDS = 5
 # XGBoost logs every fit by default, and warns about the GPU in local mode.
 logging.getLogger("XGBoost-PySpark").setLevel(logging.ERROR)
 
-KEYS = ["SessionID", "Demand", "has_history", "user_group"]
+KEYS = ["SessionID", "Demand", "has_history"]
 
 
 def make_models(quick: bool) -> dict:
@@ -296,8 +296,6 @@ def save_settings(spark: SparkSession, max_rows) -> None:
         "Random seed": config.SEED,
         "Training / validation / test share": f"{config.TRAIN_SHARE:.2f} / {config.VALIDATION_SHARE:.2f} / {test_share:.2f}",
         "Data partitions": config.PARTITIONS,
-        "User groups tried (k)": f"{min(config.K_VALUES)} to {max(config.K_VALUES)}",
-        "Sessions needed to join a group": config.MIN_SESSIONS_FOR_GROUP,
         "Random Forest: trees": forest.getNumTrees(),
         "Gradient Boosting: trees": boosting.getMaxIter(),
         "XGBoost: trees": xgb.getOrDefault("n_estimators"),
@@ -375,7 +373,7 @@ def run_experiment(spark: SparkSession, feature_set: str, max_rows=config.MAX_RO
                 trained_on=xgboost_device() if name == "XGBoost" else "CPU", **extra,
             )
             update_tables(run)
-            log(f"{feature_set:<28} {name:<18} validation RMSE {error:6.2f}  ({seconds:.0f}s, saved)")
+            log(f"{feature_set:<18} {name:<18} validation RMSE {error:6.2f}  ({seconds:.0f}s, saved)")
         for cached in (*ready.values(), both):
             cached.unpersist()
 
@@ -396,7 +394,7 @@ def run_experiment(spark: SparkSession, feature_set: str, max_rows=config.MAX_RO
             parameters=", ".join(f"{n}={w:.2f}" for n, w in zip(models, weights)),
             trained_on="CPU", seconds=None, importance={},
         )
-        log(f"{feature_set:<28} {STACK:<18} saved")
+        log(f"{feature_set:<18} {STACK:<18} saved")
 
     chosen = update_tables(run)
     chosen = chosen[chosen["feature_set"] == feature_set]
@@ -404,7 +402,7 @@ def run_experiment(spark: SparkSession, feature_set: str, max_rows=config.MAX_RO
 
 
 def run(spark: SparkSession, max_rows=config.MAX_ROWS) -> None:
-    """Run every experiment."""
+    """Run both experiments."""
     report.log(f"XGBoost runs on: {config.DEVICE}")
     for feature_set in features.FEATURE_SETS:
         run_experiment(spark, feature_set, max_rows)

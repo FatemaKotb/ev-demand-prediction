@@ -30,7 +30,7 @@ The notebooks take the number of rows from `MAX_ROWS` in `src/config.py`. The fi
 |---|---|---|
 | `01_prepare_data` | `src/prepare.py` | Loads and cleans the sessions, removes user ID 0, limits the rows |
 | `02_explore_data` | `src/explore.py` | Summary statistics and figures |
-| `03_build_features` | `src/features.py` | Time and history inputs, split by time, K-means user groups |
+| `03_build_features` | `src/features.py` | Time and history inputs, split by time |
 | `04_train_models` | `src/train.py` | Tunes and trains every model |
 | `05_evaluate_compare` | `src/evaluate.py` | Scores and figures that compare the models |
 
@@ -47,9 +47,9 @@ The notebooks take the number of rows from `MAX_ROWS` in `src/config.py`. The fi
 | Experiment | Inputs |
 |---|---|
 | A | Basic: time, location and charger |
-| B | Basic + user group |
-| C | Basic + past charging history |
-| D | Basic + user group + history |
+| B | Basic + past charging history |
+
+Comparing A and B shows how much a user's past charging improves the predictions.
 
 ## Limitations
 
@@ -62,7 +62,7 @@ Every run size has its own folder: `results/full` for the full dataset, and for 
 
 - `report.txt`: the best model and all tables in one readable file.
 - `tables`: each table as a CSV, including the numbers behind the figures under the same names. `test_predictions.csv` has the prediction of every model for every test session.
-- `figures`: 16 numbered figures. 1–7 describe the data, 8–9 the user groups, 10–13 the models, and 14–16 the errors.
+- `figures`: 13 numbered figures. 1–7 describe the data, 8–10 the models, and 11–13 the errors.
 - `run_log.txt`: the progress of the training.
 
 Each model is saved as soon as it finishes, in `results/models`, with its predictions. If a run stops halfway, running it again skips the finished models. They are only reused when the rows, the inputs and the model settings are the same. Deleting `results/checkpoints` trains everything again.

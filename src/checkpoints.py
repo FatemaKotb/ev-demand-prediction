@@ -13,7 +13,7 @@ VERSION = 3
 
 
 def slug(text: str) -> str:
-    """Turn a name such as "B basic + user group" into a folder name."""
+    """Turn a name such as "B basic + history" into a folder name."""
     return "_".join("".join(c if c.isalnum() else " " for c in text).lower().split())
 
 
