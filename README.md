@@ -22,16 +22,18 @@ compose.yaml, Dockerfile   a small Spark cluster in Docker
 
 ## Running it
 
+Every way of running it uses the same dataset: [EV Charging Transactions South Korea 2021-22](https://www.kaggle.com/datasets/vishonika/ev-charging-transactions-south-korea-2021-22).
+
 Open `main.ipynb` and run its cells in order. `MAX_ROWS = 50` under "Settings" is a quick check, and `MAX_ROWS = None` uses the full dataset. The report, tables and figures are saved in `results`.
 
 ### On Kaggle
 
-1. Upload `main.ipynb` and add [this dataset](https://www.kaggle.com/datasets/vishonika/ev-charging-transactions-south-korea-2021-22) as an input.
+1. Upload `main.ipynb` and add the dataset as an input.
 2. Turn on Internet, and choose a GPU to train XGBoost faster.
 
 ### On a Spark cluster
 
-With [Docker](https://docs.docker.com/get-started/get-docker/), a master and two workers run on one computer, with the [dataset](https://doi.org/10.6084/m9.figshare.22495141.v1) saved as `data/raw/ChargingRecords.csv`. This runs `main.py`, which has the same stages as the notebook.
+With [Docker](https://docs.docker.com/get-started/get-docker/), a master and two workers run on one computer, with the dataset saved as `data/raw/ChargingRecords.csv`. This runs `main.py`, which has the same stages as the notebook.
 
 ```bash
 docker compose up -d --build     # start the cluster, listed at http://localhost:8080
