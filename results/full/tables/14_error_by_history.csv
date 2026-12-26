@@ -1,0 +1,15 @@
+model,past_sessions,sessions,mae
+Stacking,0,256,11.942655329907895
+Stacking,1–2,302,8.551330239748921
+Stacking,3–5,244,8.11878222194343
+Stacking,6–10,310,7.521515136105056
+Stacking,11–20,632,8.222465803939132
+Stacking,21–50,1354,8.28462871326542
+Stacking,51+,3093,5.738452029848088
+User's past average (baseline),0,256,13.611487467350477
+User's past average (baseline),1–2,302,11.263758278145692
+User's past average (baseline),3–5,244,9.168903005464477
+User's past average (baseline),6–10,310,8.328040681003577
+User's past average (baseline),11–20,632,8.71144608173884
+User's past average (baseline),21–50,1354,8.578039401374925
+User's past average (baseline),51+,3093,6.280645284228728

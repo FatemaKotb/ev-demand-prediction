@@ -1,0 +1,16 @@
+setting,value
+Rows requested,all
+Python,3.13.18
+Java,21.0.12.1
+Spark,4.0.4
+Spark master,local[*]
+XGBoost,3.4.1
+CPU cores,4
+Spark driver memory,12g
+Random seed,42
+Training / validation / test share,0.70 / 0.15 / 0.15
+Data partitions,4
+Random Forest: trees,100
+Gradient Boosting: trees,50
+XGBoost: trees,300
+XGBoost: rows and columns per tree,0.8 and 0.8

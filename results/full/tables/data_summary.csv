@@ -1,0 +1,13 @@
+fact,value
+sessions,41270
+users,2336
+chargers,2118
+location types,14
+first session,2021-09-30
+last session,2022-09-30
+mean kWh,18.06
+std kWh,13.78
+25% kWh,8.19
+median kWh,14.12
+75% kWh,24.2
+max kWh,97.0

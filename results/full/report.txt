@@ -1,0 +1,434 @@
+EV charging demand prediction: results
+
+Created: 2026-12-26 08:35
+
+Run size: all rows
+
+Best model on validation: Stacking with B basic + history. Test RMSE 10.11 kWh, MAE 7.13 kWh, R2 0.471
+
+Run settings
+------------
+                           setting              value
+                    Rows requested                all
+                            Python            3.13.18
+                              Java          21.0.12.1
+                             Spark              4.0.4
+                      Spark master           local[*]
+                           XGBoost              3.4.1
+                         CPU cores                  4
+               Spark driver memory                12g
+                       Random seed                 42
+Training / validation / test share 0.70 / 0.15 / 0.15
+                   Data partitions                  4
+              Random Forest: trees                100
+          Gradient Boosting: trees                 50
+                    XGBoost: trees                300
+XGBoost: rows and columns per tree        0.8 and 0.8
+
+Rows left after each preparation step
+-------------------------------------
+                           step  rows
+                       raw rows 72856
+ readable IDs, dates and demand 72856
+      without repeated sessions 72843
+end after start, demand above 0 72796
+              without user ID 0 41270
+               used in this run 41270
+
+Data summary
+------------
+          fact      value
+      sessions      41270
+         users       2336
+      chargers       2118
+location types         14
+ first session 2021-09-30
+  last session 2022-09-30
+      mean kWh      18.06
+       std kWh      13.78
+       25% kWh       8.19
+    median kWh      14.12
+       75% kWh       24.2
+       max kWh       97.0
+
+Energy by charger type (kWh, 1 = fast, 0 = slow)
+------------------------------------------------
+ ChargerType  sessions     p5   p25  median   p75     p95
+           0     26340 1.8195  7.30   12.19 23.40 49.1905
+           1     14930 2.7300 10.14   17.15 25.28 43.1465
+
+Figure 2: energy by plug-in hour (kWh)
+--------------------------------------
+ hour  sessions     p5     p25  median     p75     p95
+    0       454 5.0515 15.9325  26.530 42.0550 54.2350
+    1       213 4.7400 13.5500  25.000 42.1400 55.3140
+    2        97 4.9780 12.5000  22.500 37.8900 59.5260
+    3        65 4.8240 10.9000  15.900 22.3000 46.7400
+    4       105 2.2680  9.8000  11.800 21.7000 46.2600
+    5       414 3.9650 10.7150  13.065 20.5125 44.4120
+    6       699 3.2340  9.6050  13.310 21.2400 45.4940
+    7      1388 3.0500  8.6300  14.850 22.6850 41.4765
+    8      2375 3.1000  8.7850  16.600 26.5000 47.1870
+    9      2186 2.1000  8.3025  13.200 20.8375 41.5000
+   10      1952 1.8655  6.6175  12.100 21.0825 39.4675
+   11      2004 1.6915  6.8775  12.370 20.9850 41.3470
+   12      2601 1.6400  5.6500  11.000 19.5100 35.4100
+   13      2436 1.6200  6.5575  11.465 20.4125 37.9150
+   14      2458 1.3770  6.2125  12.595 21.0925 38.6000
+   15      2565 1.3520  6.3000  12.050 20.2900 38.9900
+   16      3115 1.9370  7.4750  12.800 21.3750 42.5360
+   17      3753 2.0460  8.3000  13.640 22.4300 44.0880
+   18      3415 2.7070  8.9550  14.610 24.9900 49.5930
+   19      2643 2.4120  9.4750  17.750 29.0300 51.1920
+   20      2160 2.3370  9.7400  17.630 30.3575 53.2280
+   21      1911 3.0000 10.4850  19.960 33.8250 52.6150
+   22      1166 2.9250 10.4400  21.195 36.4975 54.7725
+   23      1095 4.9600 17.9850  30.200 42.7950 57.0420
+
+Figure 3: energy by location (kWh)
+----------------------------------
+          Location  sessions      p5     p25  median     p75     p95
+     accommodation       136 18.3150 25.8575  32.430 40.6525 52.6300
+        bus garage        29  6.9320 12.3000  29.910 42.1900 56.3220
+           camping       717  5.4640 11.9200  26.490 40.4100 57.6780
+public parking lot      3394  2.5695  9.3300  15.995 23.1475 35.5860
+       public area      8904  2.1000  8.8400  15.200 24.6600 47.0000
+            market      2181  1.7500  6.4500  14.830 29.2700 48.6900
+           company      3561  2.3600  9.1200  14.790 22.2600 48.1000
+public institution      5977  1.8000  8.0300  14.270 23.4200 44.0120
+              golf       618  3.0425  8.0150  13.870 24.6525 47.5095
+         apartment      8750  2.3700  8.1600  12.955 24.4200 49.1910
+        restaurant      1428  2.0160  7.7225  12.880 22.6325 48.3445
+            resort      2359  1.6780  6.9300  12.730 26.7450 49.6040
+       sightseeing      1201  1.1000  6.0000  11.930 21.7200 39.6400
+             hotel      2015  1.1140  6.6650  11.050 20.0000 41.9690
+
+Figure 5: sessions per month and split
+--------------------------------------
+  month  Training  Validation   Test
+2021-09      10.0         0.0    0.0
+2021-10    1787.0         0.0    0.0
+2021-11    1978.0         0.0    0.0
+2021-12    2030.0         0.0    0.0
+2022-01    3352.0         0.0    0.0
+2022-02    3280.0         0.0    0.0
+2022-03    3474.0         0.0    0.0
+2022-04    3503.0         0.0    0.0
+2022-05    3960.0         0.0    0.0
+2022-06    4127.0         0.0    0.0
+2022-07    1388.0      3302.0    0.0
+2022-08       0.0      2888.0 2138.0
+2022-09       0.0         0.0 4053.0
+
+Figure 6: sessions per user
+---------------------------
+sessions  users
+       1    663
+     2–3    596
+     4–7    306
+    8–15    194
+   16–31    193
+   32–63    198
+  64–127    128
+ 128–255     52
+ 256–511      6
+
+Figure 7: correlation of a user's past average with the next session
+--------------------------------------------------------------------
+ training sessions with history  correlation
+                          27149       0.6852
+
+Training, validation and test sets
+----------------------------------
+     split  sessions  users      first       last
+     train     28889   1737 2021-09-30 2022-07-10
+validation      6190    886 2022-07-10 2022-08-18
+      test      6191    813 2022-08-18 2022-09-30
+
+Chosen parameters (for stacking: the weight of each model)
+----------------------------------------------------------
+      feature_set             model                                                                                              parameters trained_on  seconds
+          A basic Linear Regression                                                                       regParam=0.1, elasticNetParam=0.0        CPU      7.8
+          A basic   Regression Tree                                                                     maxDepth=11, minInstancesPerNode=20        CPU     10.1
+          A basic     Random Forest                                                                                             maxDepth=10        CPU     65.4
+          A basic Gradient Boosting                                                                                maxDepth=5, stepSize=0.1        CPU     83.8
+          A basic           XGBoost                                                                         max_depth=7, learning_rate=0.03        CPU     38.0
+          A basic          Stacking Linear Regression=0.01, Regression Tree=-0.08, Random Forest=0.50, Gradient Boosting=0.13, XGBoost=0.54        CPU        -
+B basic + history Linear Regression                                                                       regParam=0.0, elasticNetParam=0.5        CPU      4.5
+B basic + history   Regression Tree                                                                      maxDepth=8, minInstancesPerNode=20        CPU      7.4
+B basic + history     Random Forest                                                                                             maxDepth=13        CPU    157.4
+B basic + history Gradient Boosting                                                                                maxDepth=5, stepSize=0.1        CPU     89.7
+B basic + history           XGBoost                                                                         max_depth=7, learning_rate=0.03        CPU     41.0
+B basic + history          Stacking Linear Regression=0.02, Regression Tree=-0.09, Random Forest=0.49, Gradient Boosting=0.17, XGBoost=0.45        CPU        -
+
+Every parameter combination that was tried (validation RMSE in kWh)
+-------------------------------------------------------------------
+      feature_set             model                          parameters  validation_rmse  seconds  chosen
+          A basic Linear Regression   regParam=0.0, elasticNetParam=0.0          13.5771      3.7   False
+          A basic Linear Regression   regParam=0.0, elasticNetParam=0.5          13.5771      0.6   False
+          A basic Linear Regression   regParam=0.1, elasticNetParam=0.0          13.5771      0.6    True
+          A basic Linear Regression   regParam=0.1, elasticNetParam=0.5          13.5804      0.5   False
+          A basic Linear Regression   regParam=1.0, elasticNetParam=0.0          13.5819      0.5   False
+          A basic Linear Regression   regParam=1.0, elasticNetParam=0.5          13.7163      0.5   False
+          A basic   Regression Tree  maxDepth=5, minInstancesPerNode=20          13.3953      1.6   False
+          A basic   Regression Tree   maxDepth=5, minInstancesPerNode=5          13.3946      1.1   False
+          A basic   Regression Tree  maxDepth=8, minInstancesPerNode=20          13.3439      1.7   False
+          A basic   Regression Tree   maxDepth=8, minInstancesPerNode=5          13.3991      1.3   False
+          A basic   Regression Tree maxDepth=11, minInstancesPerNode=20          13.3350      1.7    True
+          A basic   Regression Tree  maxDepth=11, minInstancesPerNode=5          13.4819      1.5   False
+          A basic     Random Forest                          maxDepth=6          13.2887      5.2   False
+          A basic     Random Forest                         maxDepth=10          13.1143     13.7    True
+          A basic     Random Forest                         maxDepth=13          13.1294     31.5   False
+          A basic Gradient Boosting            maxDepth=3, stepSize=0.1          13.2413     14.3   False
+          A basic Gradient Boosting           maxDepth=3, stepSize=0.05          13.3269     12.6   False
+          A basic Gradient Boosting            maxDepth=5, stepSize=0.1          13.1466     19.4    True
+          A basic Gradient Boosting           maxDepth=5, stepSize=0.05          13.1621     18.7   False
+          A basic           XGBoost      max_depth=3, learning_rate=0.1          13.1320      9.9   False
+          A basic           XGBoost     max_depth=3, learning_rate=0.03          13.2174      4.3   False
+          A basic           XGBoost      max_depth=5, learning_rate=0.1          13.1277      3.7   False
+          A basic           XGBoost     max_depth=5, learning_rate=0.03          13.0922      4.7   False
+          A basic           XGBoost      max_depth=7, learning_rate=0.1          13.3528      5.1   False
+          A basic           XGBoost     max_depth=7, learning_rate=0.03          13.0866      5.1    True
+B basic + history Linear Regression   regParam=0.0, elasticNetParam=0.0          10.7666      1.6   False
+B basic + history Linear Regression   regParam=0.0, elasticNetParam=0.5          10.7666      0.6    True
+B basic + history Linear Regression   regParam=0.1, elasticNetParam=0.0          10.7693      0.4   False
+B basic + history Linear Regression   regParam=0.1, elasticNetParam=0.5          10.7683      0.3   False
+B basic + history Linear Regression   regParam=1.0, elasticNetParam=0.0          10.8116      0.3   False
+B basic + history Linear Regression   regParam=1.0, elasticNetParam=0.5          10.8749      0.3   False
+B basic + history   Regression Tree  maxDepth=5, minInstancesPerNode=20          10.8248      0.9   False
+B basic + history   Regression Tree   maxDepth=5, minInstancesPerNode=5          10.8248      1.1   False
+B basic + history   Regression Tree  maxDepth=8, minInstancesPerNode=20          10.6585      0.9    True
+B basic + history   Regression Tree   maxDepth=8, minInstancesPerNode=5          10.6995      0.9   False
+B basic + history   Regression Tree maxDepth=11, minInstancesPerNode=20          10.7226      1.1   False
+B basic + history   Regression Tree  maxDepth=11, minInstancesPerNode=5          11.0624      1.5   False
+B basic + history     Random Forest                          maxDepth=6          10.5587      5.2   False
+B basic + history     Random Forest                         maxDepth=10          10.2662     21.3   False
+B basic + history     Random Forest                         maxDepth=13          10.2174     64.1    True
+B basic + history Gradient Boosting            maxDepth=3, stepSize=0.1          10.4260     13.7   False
+B basic + history Gradient Boosting           maxDepth=3, stepSize=0.05          10.5550     13.2   False
+B basic + history Gradient Boosting            maxDepth=5, stepSize=0.1          10.3580     20.9    True
+B basic + history Gradient Boosting           maxDepth=5, stepSize=0.05          10.4028     20.5   False
+B basic + history           XGBoost      max_depth=3, learning_rate=0.1          10.2921      8.5   False
+B basic + history           XGBoost     max_depth=3, learning_rate=0.03          10.3605      4.6   False
+B basic + history           XGBoost      max_depth=5, learning_rate=0.1          10.3359      4.9   False
+B basic + history           XGBoost     max_depth=5, learning_rate=0.03          10.2125      5.0   False
+B basic + history           XGBoost      max_depth=7, learning_rate=0.1          10.4070      6.1   False
+B basic + history           XGBoost     max_depth=7, learning_rate=0.03          10.2015      6.0    True
+
+Scores of every model
+---------------------
+      feature_set                 model      split  sessions    rmse     mae      r2  best_on_validation
+         Baseline         Mean baseline validation      6190 14.2465 11.1294 -0.0000               False
+         Baseline         Mean baseline      train     28889 13.6470 10.6499 -0.0000               False
+         Baseline         Mean baseline       test      6191 13.9083 10.9325 -0.0000               False
+         Baseline Past average baseline validation      6190 11.0491  7.8614  0.3985               False
+         Baseline Past average baseline      train     28889 10.2762  7.1050  0.4330               False
+         Baseline Past average baseline       test      6191 11.0619  7.7938  0.3674               False
+          A basic     Linear Regression      train     28889 12.8536  9.8227  0.1129               False
+          A basic     Linear Regression validation      6190 13.5771 10.4111  0.0917               False
+          A basic     Linear Regression       test      6191 13.2703 10.1630  0.0896               False
+          A basic       Regression Tree      train     28889 12.0376  9.0139  0.2220               False
+          A basic       Regression Tree       test      6191 13.1147  9.8452  0.1109               False
+          A basic       Regression Tree validation      6190 13.3350 10.0066  0.1239               False
+          A basic         Random Forest       test      6191 12.9950  9.8246  0.1270               False
+          A basic         Random Forest validation      6190 13.1143  9.9248  0.1526               False
+          A basic         Random Forest      train     28889 11.9103  9.0119  0.2383               False
+          A basic     Gradient Boosting      train     28889 11.9945  9.0352  0.2275               False
+          A basic     Gradient Boosting       test      6191 13.0670  9.8374  0.1173               False
+          A basic     Gradient Boosting validation      6190 13.1466  9.8918  0.1484               False
+          A basic               XGBoost       test      6191 12.9810  9.7783  0.1289               False
+          A basic               XGBoost      train     28889 11.4096  8.6027  0.3010               False
+          A basic               XGBoost validation      6190 13.0866  9.8343  0.1562               False
+          A basic              Stacking validation      6190 13.0794  9.8859  0.1571               False
+          A basic              Stacking       test      6191 12.9829  9.8167  0.1286               False
+B basic + history     Linear Regression      train     28889  9.9342  7.0398  0.4701               False
+B basic + history     Linear Regression       test      6191 10.7245  7.7251  0.4054               False
+B basic + history     Linear Regression validation      6190 10.7666  7.7909  0.4288               False
+B basic + history       Regression Tree      train     28889  9.3934  6.6057  0.5262               False
+B basic + history       Regression Tree validation      6190 10.6585  7.6231  0.4403               False
+B basic + history       Regression Tree       test      6191 10.5164  7.4690  0.4283               False
+B basic + history         Random Forest      train     28889  6.8839  4.9674  0.7456               False
+B basic + history         Random Forest       test      6191 10.1580  7.1917  0.4666               False
+B basic + history         Random Forest validation      6190 10.2174  7.3077  0.4856               False
+B basic + history     Gradient Boosting validation      6190 10.3580  7.3845  0.4714               False
+B basic + history     Gradient Boosting      train     28889  8.8069  6.2329  0.5835               False
+B basic + history     Gradient Boosting       test      6191 10.2267  7.2417  0.4593               False
+B basic + history               XGBoost       test      6191 10.1351  7.1349  0.4690               False
+B basic + history               XGBoost validation      6190 10.2015  7.2474  0.4872               False
+B basic + history               XGBoost      train     28889  7.6660  5.4749  0.6845               False
+B basic + history              Stacking validation      6190 10.1756  7.2460  0.4898                True
+B basic + history              Stacking       test      6191 10.1123  7.1257  0.4714                True
+
+Figure 8: test RMSE (kWh)
+-------------------------
+            model  A basic  B basic + history
+Linear Regression  13.2703            10.7245
+  Regression Tree  13.1147            10.5164
+    Random Forest  12.9950            10.1580
+Gradient Boosting  13.0670            10.2267
+          XGBoost  12.9810            10.1351
+         Stacking  12.9829            10.1123
+
+Figure 9: change in test RMSE when history is added (kWh, 95% interval from a bootstrap over users)
+---------------------------------------------------------------------------------------------------
+            model  rmse_basic  rmse_history  change  low_95  high_95
+Linear Regression     13.2703       10.7245 -2.5458 -2.9998  -2.0852
+  Regression Tree     13.1147       10.5164 -2.5983 -3.0387  -2.1631
+    Random Forest     12.9950       10.1580 -2.8370 -3.2512  -2.4347
+Gradient Boosting     13.0670       10.2267 -2.8403 -3.2548  -2.4403
+          XGBoost     12.9810       10.1351 -2.8459 -3.2519  -2.4504
+         Stacking     12.9829       10.1123 -2.8706 -3.2953  -2.4489
+
+Test MAE (kWh)
+--------------
+            model  A basic  B basic + history
+Linear Regression  10.1630             7.7251
+  Regression Tree   9.8452             7.4690
+    Random Forest   9.8246             7.1917
+Gradient Boosting   9.8374             7.2417
+          XGBoost   9.7783             7.1349
+         Stacking   9.8167             7.1257
+
+Test R2
+-------
+            model  A basic  B basic + history
+Linear Regression   0.0896             0.4054
+  Regression Tree   0.1109             0.4283
+    Random Forest   0.1270             0.4666
+Gradient Boosting   0.1173             0.4593
+          XGBoost   0.1289             0.4690
+         Stacking   0.1286             0.4714
+
+Figure 10: training and validation RMSE (kWh)
+---------------------------------------------
+      feature_set             model   train  validation    gap
+          A basic Gradient Boosting 11.9945     13.1466 1.1521
+          A basic Linear Regression 12.8536     13.5771 0.7235
+          A basic     Random Forest 11.9103     13.1143 1.2040
+          A basic   Regression Tree 12.0376     13.3350 1.2974
+          A basic           XGBoost 11.4096     13.0866 1.6771
+B basic + history Gradient Boosting  8.8069     10.3580 1.5512
+B basic + history Linear Regression  9.9342     10.7666 0.8324
+B basic + history     Random Forest  6.8839     10.2174 3.3335
+B basic + history   Regression Tree  9.3934     10.6585 1.2652
+B basic + history           XGBoost  7.6660     10.2015 2.5354
+
+Best model on the test set, by whether the user has earlier sessions
+--------------------------------------------------------------------
+      feature_set    model  has_history  sessions    rmse     mae     r2
+B basic + history Stacking          1.0      5935  9.7990  6.9180 0.4935
+B basic + history Stacking          0.0       256 15.7125 11.9427 0.1197
+
+Figure 11: input importance of the best model (%)
+-------------------------------------------------
+                             name           input   share
+              Average past energy avg_past_demand 60.7319
+              Highest past energy max_past_demand  7.2620
+      Days since the last session days_since_last  6.4115
+   Plug-in hour (night to midday)        hour_cos  5.7566
+       Energy of the last session     last_demand  3.6809
+          Number of past sessions   past_sessions  3.3827
+                    Location type        Location  3.2946
+Plug-in hour (morning to evening)        hour_sin  3.2167
+               Lowest past energy min_past_demand  2.6986
+             Fast or slow charger     ChargerType  1.5866
+                          Weekday         weekday  1.1179
+             Own or other company  ChargerCompany  0.5741
+
+Linear Regression coefficients (kWh). Categories only compare with each other
+-----------------------------------------------------------------------------
+      feature_set           input           category  per_unit  per_std                compare_with
+          A basic       Intercept                  -   21.5264        -                           -
+          A basic        hour_sin                  -    1.8489   1.2036                           -
+          A basic        hour_cos                  -    5.5291   3.4899                           -
+          A basic      is_weekend                  -    0.3278   0.1431                           -
+          A basic        Location        public area   -0.2112  -0.0868       other Location values
+          A basic        Location          apartment    0.0338   0.0138       other Location values
+          A basic        Location public institution    0.1118   0.0395       other Location values
+          A basic        Location            company   -0.0907  -0.0256       other Location values
+          A basic        Location public parking lot   -1.5060  -0.4171       other Location values
+          A basic        Location             resort    1.1986   0.2760       other Location values
+          A basic        Location             market   -0.0757  -0.0171       other Location values
+          A basic        Location              hotel   -1.7152  -0.3685       other Location values
+          A basic        Location         restaurant    1.4360   0.2556       other Location values
+          A basic        Location        sightseeing   -1.5017  -0.2522       other Location values
+          A basic        Location            camping    5.0853   0.6706       other Location values
+          A basic        Location               golf    0.4031   0.0489       other Location values
+          A basic        Location      accommodation   14.4387   0.8973       other Location values
+          A basic        Location         bus garage    7.1975   0.1921       other Location values
+          A basic     ChargerType                  0   -3.1996  -1.5335    other ChargerType values
+          A basic     ChargerType                  1    3.1996   1.5335    other ChargerType values
+          A basic  ChargerCompany                  0   -2.8623  -1.3981 other ChargerCompany values
+          A basic  ChargerCompany                  1    2.8623   1.3981 other ChargerCompany values
+          A basic         weekday                Fri   -0.1851  -0.0666        other weekday values
+          A basic         weekday                Wed    0.0836   0.0300        other weekday values
+          A basic         weekday                Thu    0.0632   0.0224        other weekday values
+          A basic         weekday                Tue   -0.3503  -0.1242        other weekday values
+          A basic         weekday                Mon   -0.1072  -0.0377        other weekday values
+          A basic         weekday                Sat    0.0436   0.0150        other weekday values
+          A basic         weekday                Sun    0.5476   0.1771        other weekday values
+B basic + history       Intercept                  -    4.6906        -                           -
+B basic + history        hour_sin                  -    0.7825   0.5094                           -
+B basic + history        hour_cos                  -    2.9232   1.8451                           -
+B basic + history      is_weekend                  -   -0.0078  -0.0034                           -
+B basic + history   past_sessions                  -   -0.0186  -0.8646                           -
+B basic + history     has_history                  -    0.2686   0.0635                           -
+B basic + history avg_past_demand                  -    0.7445   7.5420                           -
+B basic + history min_past_demand                  -   -0.1499  -1.0599                           -
+B basic + history max_past_demand                  -    0.0603   1.0718                           -
+B basic + history     last_demand                  -    0.0530   0.7052                           -
+B basic + history days_since_last                  -    0.0353   0.3890                           -
+B basic + history        Location        public area   -0.4182  -0.1718       other Location values
+B basic + history        Location          apartment    0.1902   0.0775       other Location values
+B basic + history        Location public institution   -0.0820  -0.0290       other Location values
+B basic + history        Location            company    0.6275   0.1771       other Location values
+B basic + history        Location public parking lot   -1.1226  -0.3109       other Location values
+B basic + history        Location             resort    1.3045   0.3003       other Location values
+B basic + history        Location             market   -0.6884  -0.1560       other Location values
+B basic + history        Location              hotel    0.7259   0.1560       other Location values
+B basic + history        Location         restaurant    0.3543   0.0631       other Location values
+B basic + history        Location        sightseeing   -0.7998  -0.1343       other Location values
+B basic + history        Location            camping    0.5661   0.0747       other Location values
+B basic + history        Location               golf    0.5981   0.0726       other Location values
+B basic + history        Location      accommodation    2.5621   0.1592       other Location values
+B basic + history        Location         bus garage    1.2332   0.0329       other Location values
+B basic + history     ChargerType                  0   -1.2017  -0.5759    other ChargerType values
+B basic + history     ChargerType                  1    1.2017   0.5759    other ChargerType values
+B basic + history  ChargerCompany                  0   -0.6779  -0.3311 other ChargerCompany values
+B basic + history  ChargerCompany                  1    0.6779   0.3311 other ChargerCompany values
+B basic + history         weekday                Fri   -0.0111  -0.0040        other weekday values
+B basic + history         weekday                Wed    0.0630   0.0226        other weekday values
+B basic + history         weekday                Thu    0.1240   0.0440        other weekday values
+B basic + history         weekday                Tue   -0.1587  -0.0563        other weekday values
+B basic + history         weekday                Mon   -0.0071  -0.0025        other weekday values
+B basic + history         weekday                Sat   -0.2114  -0.0728        other weekday values
+B basic + history         weekday                Sun    0.2252   0.0728        other weekday values
+
+Figure 13: average error by session size (kWh)
+----------------------------------------------
+ from_kwh  sessions  mean_error
+        0      2095      6.9150
+       10      1895      1.6698
+       20      1099     -1.8580
+       30       518     -6.1975
+       40       351    -11.6358
+       50       171    -18.4616
+       60        62    -29.3273
+
+Figure 14: test MAE by number of past sessions (kWh)
+----------------------------------------------------
+                         model past_sessions  sessions     mae
+                      Stacking             0       256 11.9427
+                      Stacking           1–2       302  8.5513
+                      Stacking           3–5       244  8.1188
+                      Stacking          6–10       310  7.5215
+                      Stacking         11–20       632  8.2225
+                      Stacking         21–50      1354  8.2846
+                      Stacking           51+      3093  5.7385
+User's past average (baseline)             0       256 13.6115
+User's past average (baseline)           1–2       302 11.2638
+User's past average (baseline)           3–5       244  9.1689
+User's past average (baseline)          6–10       310  8.3280
+User's past average (baseline)         11–20       632  8.7114
+User's past average (baseline)         21–50      1354  8.5780
+User's past average (baseline)           51+      3093  6.2806

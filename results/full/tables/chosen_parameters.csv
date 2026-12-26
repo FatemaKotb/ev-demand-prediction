@@ -1,0 +1,13 @@
+feature_set,model,parameters,trained_on,seconds
+A basic,Linear Regression,"regParam=0.1, elasticNetParam=0.0",CPU,7.8
+A basic,Regression Tree,"maxDepth=11, minInstancesPerNode=20",CPU,10.1
+A basic,Random Forest,maxDepth=10,CPU,65.4
+A basic,Gradient Boosting,"maxDepth=5, stepSize=0.1",CPU,83.8
+A basic,XGBoost,"max_depth=7, learning_rate=0.03",CPU,38.0
+A basic,Stacking,"Linear Regression=0.01, Regression Tree=-0.08, Random Forest=0.50, Gradient Boosting=0.13, XGBoost=0.54",CPU,
+B basic + history,Linear Regression,"regParam=0.0, elasticNetParam=0.5",CPU,4.5
+B basic + history,Regression Tree,"maxDepth=8, minInstancesPerNode=20",CPU,7.4
+B basic + history,Random Forest,maxDepth=13,CPU,157.4
+B basic + history,Gradient Boosting,"maxDepth=5, stepSize=0.1",CPU,89.7
+B basic + history,XGBoost,"max_depth=7, learning_rate=0.03",CPU,41.0
+B basic + history,Stacking,"Linear Regression=0.02, Regression Tree=-0.09, Random Forest=0.49, Gradient Boosting=0.17, XGBoost=0.45",CPU,

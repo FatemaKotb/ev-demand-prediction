@@ -1,0 +1,12 @@
+2026-12-26 08:25:43  A basic            Linear Regression  validation RMSE  13.58  (8s, saved)
+2026-12-26 08:25:55  A basic            Regression Tree    validation RMSE  13.33  (10s, saved)
+2026-12-26 08:27:06  A basic            Random Forest      validation RMSE  13.11  (65s, saved)
+2026-12-26 08:28:32  A basic            Gradient Boosting  validation RMSE  13.15  (84s, saved)
+2026-12-26 08:29:14  A basic            XGBoost            validation RMSE  13.09  (38s, saved)
+2026-12-26 08:29:19  A basic            Stacking           saved
+2026-12-26 08:29:33  B basic + history  Linear Regression  validation RMSE  10.77  (4s, saved)
+2026-12-26 08:29:42  B basic + history  Regression Tree    validation RMSE  10.66  (7s, saved)
+2026-12-26 08:32:39  B basic + history  Random Forest      validation RMSE  10.22  (157s, saved)
+2026-12-26 08:34:11  B basic + history  Gradient Boosting  validation RMSE  10.36  (90s, saved)
+2026-12-26 08:34:56  B basic + history  XGBoost            validation RMSE  10.20  (41s, saved)
+2026-12-26 08:35:01  B basic + history  Stacking           saved

@@ -18,6 +18,7 @@ src/
   train.py                 4. tune and train every model
   evaluate.py              5. scores and figures on the test set
   config.py                settings, such as the split and the random seed
+results/full/              report, tables and figures of the full run
 reference/authors_r_code/  R scripts of the dataset's authors
 compose.yaml, Dockerfile   a small Spark cluster in Docker
 requirements.txt           Python packages

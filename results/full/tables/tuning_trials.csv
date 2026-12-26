@@ -1,0 +1,51 @@
+feature_set,model,parameters,validation_rmse,seconds,chosen
+A basic,Linear Regression,"regParam=0.0, elasticNetParam=0.0",13.577135520594393,3.7,False
+A basic,Linear Regression,"regParam=0.0, elasticNetParam=0.5",13.577135520594393,0.6,False
+A basic,Linear Regression,"regParam=0.1, elasticNetParam=0.0",13.577090819448305,0.6,True
+A basic,Linear Regression,"regParam=0.1, elasticNetParam=0.5",13.58036192038191,0.5,False
+A basic,Linear Regression,"regParam=1.0, elasticNetParam=0.0",13.581897143603145,0.5,False
+A basic,Linear Regression,"regParam=1.0, elasticNetParam=0.5",13.71625165301765,0.5,False
+A basic,Regression Tree,"maxDepth=5, minInstancesPerNode=20",13.395296832385794,1.6,False
+A basic,Regression Tree,"maxDepth=5, minInstancesPerNode=5",13.39455818813457,1.1,False
+A basic,Regression Tree,"maxDepth=8, minInstancesPerNode=20",13.343919239376117,1.7,False
+A basic,Regression Tree,"maxDepth=8, minInstancesPerNode=5",13.39908310602001,1.3,False
+A basic,Regression Tree,"maxDepth=11, minInstancesPerNode=20",13.334973057381934,1.7,True
+A basic,Regression Tree,"maxDepth=11, minInstancesPerNode=5",13.481938667234216,1.5,False
+A basic,Random Forest,maxDepth=6,13.288650617596014,5.2,False
+A basic,Random Forest,maxDepth=10,13.114275166495625,13.7,True
+A basic,Random Forest,maxDepth=13,13.129377584376364,31.5,False
+A basic,Gradient Boosting,"maxDepth=3, stepSize=0.1",13.241288761989479,14.3,False
+A basic,Gradient Boosting,"maxDepth=3, stepSize=0.05",13.326949323128776,12.6,False
+A basic,Gradient Boosting,"maxDepth=5, stepSize=0.1",13.146626740006099,19.4,True
+A basic,Gradient Boosting,"maxDepth=5, stepSize=0.05",13.162132465970009,18.7,False
+A basic,XGBoost,"max_depth=3, learning_rate=0.1",13.13195568876262,9.9,False
+A basic,XGBoost,"max_depth=3, learning_rate=0.03",13.21738123942032,4.3,False
+A basic,XGBoost,"max_depth=5, learning_rate=0.1",13.127701367083876,3.7,False
+A basic,XGBoost,"max_depth=5, learning_rate=0.03",13.092202733940114,4.7,False
+A basic,XGBoost,"max_depth=7, learning_rate=0.1",13.352797478881975,5.1,False
+A basic,XGBoost,"max_depth=7, learning_rate=0.03",13.086646735650751,5.1,True
+B basic + history,Linear Regression,"regParam=0.0, elasticNetParam=0.0",10.766602726535558,1.6,False
+B basic + history,Linear Regression,"regParam=0.0, elasticNetParam=0.5",10.766602726535533,0.6,True
+B basic + history,Linear Regression,"regParam=0.1, elasticNetParam=0.0",10.769340278373795,0.4,False
+B basic + history,Linear Regression,"regParam=0.1, elasticNetParam=0.5",10.768347610089934,0.3,False
+B basic + history,Linear Regression,"regParam=1.0, elasticNetParam=0.0",10.81159846785729,0.3,False
+B basic + history,Linear Regression,"regParam=1.0, elasticNetParam=0.5",10.874941577995703,0.3,False
+B basic + history,Regression Tree,"maxDepth=5, minInstancesPerNode=20",10.824765798853479,0.9,False
+B basic + history,Regression Tree,"maxDepth=5, minInstancesPerNode=5",10.824765798853479,1.1,False
+B basic + history,Regression Tree,"maxDepth=8, minInstancesPerNode=20",10.658532462334398,0.9,True
+B basic + history,Regression Tree,"maxDepth=8, minInstancesPerNode=5",10.699527371904141,0.9,False
+B basic + history,Regression Tree,"maxDepth=11, minInstancesPerNode=20",10.722603147853842,1.1,False
+B basic + history,Regression Tree,"maxDepth=11, minInstancesPerNode=5",11.06244365386364,1.5,False
+B basic + history,Random Forest,maxDepth=6,10.558682320012707,5.2,False
+B basic + history,Random Forest,maxDepth=10,10.266195396433002,21.3,False
+B basic + history,Random Forest,maxDepth=13,10.21742317017231,64.1,True
+B basic + history,Gradient Boosting,"maxDepth=3, stepSize=0.1",10.42603650775514,13.7,False
+B basic + history,Gradient Boosting,"maxDepth=3, stepSize=0.05",10.554978099886831,13.2,False
+B basic + history,Gradient Boosting,"maxDepth=5, stepSize=0.1",10.358048716364745,20.9,True
+B basic + history,Gradient Boosting,"maxDepth=5, stepSize=0.05",10.402826542574296,20.5,False
+B basic + history,XGBoost,"max_depth=3, learning_rate=0.1",10.292096402971445,8.5,False
+B basic + history,XGBoost,"max_depth=3, learning_rate=0.03",10.360503145122347,4.6,False
+B basic + history,XGBoost,"max_depth=5, learning_rate=0.1",10.335906201606509,4.9,False
+B basic + history,XGBoost,"max_depth=5, learning_rate=0.03",10.21245449144801,5.0,False
+B basic + history,XGBoost,"max_depth=7, learning_rate=0.1",10.4070105622015,6.1,False
+B basic + history,XGBoost,"max_depth=7, learning_rate=0.03",10.201460335458462,6.0,True

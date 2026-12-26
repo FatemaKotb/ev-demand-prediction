@@ -1,0 +1,106 @@
+feature_set,model,input,importance
+A basic,Linear Regression,ChargerCompany,0.18978308369979555
+A basic,Linear Regression,ChargerType,0.20815633491152663
+A basic,Linear Regression,Location,0.24169446557641633
+A basic,Linear Regression,hour_cos,0.23686404752839177
+A basic,Linear Regression,hour_sin,0.08169271183991127
+A basic,Linear Regression,is_weekend,0.009710400992472258
+A basic,Linear Regression,weekday,0.032098955451486194
+A basic,Regression Tree,ChargerCompany,0.15905214937643836
+A basic,Regression Tree,ChargerType,0.0648011449261532
+A basic,Regression Tree,Location,0.25003687819351006
+A basic,Regression Tree,hour_cos,0.36745046146228066
+A basic,Regression Tree,hour_sin,0.12065794218671583
+A basic,Regression Tree,is_weekend,0.013209913760023655
+A basic,Regression Tree,weekday,0.024791510094878292
+A basic,Random Forest,ChargerCompany,0.10847049636819461
+A basic,Random Forest,ChargerType,0.0954336874669112
+A basic,Random Forest,Location,0.21219847316897394
+A basic,Random Forest,hour_cos,0.3801018753921116
+A basic,Random Forest,hour_sin,0.13382978425121456
+A basic,Random Forest,is_weekend,0.010319272854108759
+A basic,Random Forest,weekday,0.05964641049848533
+A basic,Gradient Boosting,ChargerCompany,0.11864381577885735
+A basic,Gradient Boosting,ChargerType,0.0661150049542728
+A basic,Gradient Boosting,Location,0.2885205456145587
+A basic,Gradient Boosting,hour_cos,0.23478855739666613
+A basic,Gradient Boosting,hour_sin,0.20953036459604782
+A basic,Gradient Boosting,is_weekend,0.012303060833622257
+A basic,Gradient Boosting,weekday,0.07009865082597498
+A basic,XGBoost,ChargerCompany,0.11060538577606625
+A basic,XGBoost,ChargerType,0.06360487701417014
+A basic,XGBoost,Location,0.22360098159090855
+A basic,XGBoost,hour_cos,0.3166175394367103
+A basic,XGBoost,hour_sin,0.19992618368935827
+A basic,XGBoost,is_weekend,0.013663201901094334
+A basic,XGBoost,weekday,0.07198183059169216
+B basic + history,Linear Regression,ChargerCompany,0.03667095912782755
+B basic + history,Linear Regression,ChargerType,0.06378650536251228
+B basic + history,Linear Regression,Location,0.10606242998935923
+B basic + history,Linear Regression,avg_past_demand,0.41764726609539027
+B basic + history,Linear Regression,days_since_last,0.02153967681071181
+B basic + history,Linear Regression,has_history,0.0035158398602414855
+B basic + history,Linear Regression,hour_cos,0.10217511953683504
+B basic + history,Linear Regression,hour_sin,0.02820819905841627
+B basic + history,Linear Regression,is_weekend,0.0001896232766942316
+B basic + history,Linear Regression,last_demand,0.03905208711090201
+B basic + history,Linear Regression,max_past_demand,0.059352056930953426
+B basic + history,Linear Regression,min_past_demand,0.05869476813998051
+B basic + history,Linear Regression,past_sessions,0.04787672408956361
+B basic + history,Linear Regression,weekday,0.015228744610612367
+B basic + history,Regression Tree,ChargerCompany,0.0029342460721317348
+B basic + history,Regression Tree,ChargerType,0.011123984075459985
+B basic + history,Regression Tree,Location,0.007037154703565154
+B basic + history,Regression Tree,avg_past_demand,0.8279725708450545
+B basic + history,Regression Tree,days_since_last,0.043315471330109226
+B basic + history,Regression Tree,has_history,0.0
+B basic + history,Regression Tree,hour_cos,0.04443677506869426
+B basic + history,Regression Tree,hour_sin,0.007726686248883709
+B basic + history,Regression Tree,is_weekend,0.0007918786540965202
+B basic + history,Regression Tree,last_demand,0.011132383995354461
+B basic + history,Regression Tree,max_past_demand,0.014830538437209703
+B basic + history,Regression Tree,min_past_demand,0.0066464470221367705
+B basic + history,Regression Tree,past_sessions,0.021609485650453963
+B basic + history,Regression Tree,weekday,0.00044237789684989647
+B basic + history,Random Forest,ChargerCompany,0.013190342385998161
+B basic + history,Random Forest,ChargerType,0.015878383668442343
+B basic + history,Random Forest,Location,0.04794572212824509
+B basic + history,Random Forest,avg_past_demand,0.3247257348332133
+B basic + history,Random Forest,days_since_last,0.06583756324859733
+B basic + history,Random Forest,has_history,0.0008282622277720361
+B basic + history,Random Forest,hour_cos,0.06474758539891586
+B basic + history,Random Forest,hour_sin,0.03710486577967255
+B basic + history,Random Forest,is_weekend,0.004884481055067728
+B basic + history,Random Forest,last_demand,0.12224077298337235
+B basic + history,Random Forest,max_past_demand,0.19183413699862906
+B basic + history,Random Forest,min_past_demand,0.040944265611404754
+B basic + history,Random Forest,past_sessions,0.04031192776509071
+B basic + history,Random Forest,weekday,0.02952595591557873
+B basic + history,Gradient Boosting,ChargerCompany,0.009841186218091243
+B basic + history,Gradient Boosting,ChargerType,0.04572635042516087
+B basic + history,Gradient Boosting,Location,0.09298676351127937
+B basic + history,Gradient Boosting,avg_past_demand,0.35694197002514705
+B basic + history,Gradient Boosting,days_since_last,0.06767020993765224
+B basic + history,Gradient Boosting,has_history,0.0018037950775194318
+B basic + history,Gradient Boosting,hour_cos,0.09680732870857842
+B basic + history,Gradient Boosting,hour_sin,0.04553398382285924
+B basic + history,Gradient Boosting,is_weekend,0.004084601275721995
+B basic + history,Gradient Boosting,last_demand,0.05987853854330182
+B basic + history,Gradient Boosting,max_past_demand,0.06735422301298566
+B basic + history,Gradient Boosting,min_past_demand,0.053583499764945884
+B basic + history,Gradient Boosting,past_sessions,0.08298447341310684
+B basic + history,Gradient Boosting,weekday,0.014803076263650015
+B basic + history,XGBoost,ChargerCompany,0.005740752355977548
+B basic + history,XGBoost,ChargerType,0.015865532067315703
+B basic + history,XGBoost,Location,0.03294638365682693
+B basic + history,XGBoost,avg_past_demand,0.6073188805465469
+B basic + history,XGBoost,days_since_last,0.0641146875095156
+B basic + history,XGBoost,has_history,0.0005900432560682273
+B basic + history,XGBoost,hour_cos,0.05756553959117092
+B basic + history,XGBoost,hour_sin,0.03216694973710316
+B basic + history,XGBoost,is_weekend,0.0022710063963068306
+B basic + history,XGBoost,last_demand,0.03680898514368866
+B basic + history,XGBoost,max_past_demand,0.07261994593900252
+B basic + history,XGBoost,min_past_demand,0.026985867253756686
+B basic + history,XGBoost,past_sessions,0.03382660893003155
+B basic + history,XGBoost,weekday,0.011178817616688754

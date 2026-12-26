@@ -1,0 +1,66 @@
+feature_set,input,category,per_unit,per_std,compare_with
+A basic,Intercept,,21.52641616331175,,
+A basic,hour_sin,,1.8488876322094743,1.203633841628699,
+A basic,hour_cos,,5.529100472668272,3.489877824462616,
+A basic,is_weekend,,0.32776296966831653,0.14306988943185522,
+A basic,Location,public area,-0.2112108772930175,-0.08675891377728376,other Location values
+A basic,Location,apartment,0.033766073510239795,0.013754362157748825,other Location values
+A basic,Location,public institution,0.11179474327956637,0.039480664875445666,other Location values
+A basic,Location,company,-0.09071471091715012,-0.025597721056772244,other Location values
+A basic,Location,public parking lot,-1.506034876687408,-0.41714057640642455,other Location values
+A basic,Location,resort,1.198579545441713,0.2759510130931159,other Location values
+A basic,Location,market,-0.07565026198452843,-0.017148385768513158,other Location values
+A basic,Location,hotel,-1.7152136878837996,-0.3685366187658249,other Location values
+A basic,Location,restaurant,1.4359837557261892,0.25559976909686,other Location values
+A basic,Location,sightseeing,-1.5016694418841259,-0.2521986415510026,other Location values
+A basic,Location,camping,5.085320871829803,0.670607151348371,other Location values
+A basic,Location,golf,0.40311312130170207,0.04889979209997277,other Location values
+A basic,Location,accommodation,14.438657009633182,0.8972951783613508,other Location values
+A basic,Location,bus garage,7.197501309249397,0.19207884428963273,other Location values
+A basic,ChargerType,0,-3.199599629975856,-1.5334538627736374,other ChargerType values
+A basic,ChargerType,1,3.1995996296228677,1.5334538626044627,other ChargerType values
+A basic,ChargerCompany,0,-2.8622942916812644,-1.3981011095619513,other ChargerCompany values
+A basic,ChargerCompany,1,2.8622942910977622,1.3981011092769369,other ChargerCompany values
+A basic,weekday,Fri,-0.18512283563290116,-0.06656091777047221,other weekday values
+A basic,weekday,Wed,0.08355531600660929,0.029984653473857426,other weekday values
+A basic,weekday,Thu,0.06316035453843404,0.022432679308107734,other weekday values
+A basic,weekday,Tue,-0.35032563256236904,-0.12418728103160115,other weekday values
+A basic,weekday,Mon,-0.10724254527382907,-0.03765732686740582,other weekday values
+A basic,weekday,Sat,0.04355786665367254,0.014997340850667156,other weekday values
+A basic,weekday,Sun,0.5475922277904052,0.17711536853718915,other weekday values
+B basic + history,Intercept,,4.690554124818088,,
+B basic + history,hour_sin,,0.7824697891785825,0.5093912155072012,
+B basic + history,hour_cos,,2.923246946303285,1.8451056810708757,
+B basic + history,is_weekend,,-0.007844754966898753,-0.0034242679301751955,
+B basic + history,past_sessions,,-0.01864861242013197,-0.8645707096713516,
+B basic + history,has_history,,0.2685797514345194,0.06348997808148726,
+B basic + history,avg_past_demand,,0.7445108475310906,7.541986217872883,
+B basic + history,min_past_demand,,-0.14989643783595977,-1.05992584726239,
+B basic + history,max_past_demand,,0.06031643985304937,1.0717953443359034,
+B basic + history,last_demand,,0.05298006533872213,0.7052130510111462,
+B basic + history,days_since_last,,0.03529597419562081,0.3889692542766956,
+B basic + history,Location,public area,-0.4181719288871585,-0.17177213023962387,other Location values
+B basic + history,Location,apartment,0.190237773715351,0.0774919605316652,other Location values
+B basic + history,Location,public institution,-0.08198940449412465,-0.02895481582774515,other Location values
+B basic + history,Location,company,0.6275477635946799,0.17708034826863916,other Location values
+B basic + history,Location,public parking lot,-1.122597749168425,-0.3109364061944415,other Location values
+B basic + history,Location,resort,1.3044827852151963,0.3003332966190424,other Location values
+B basic + history,Location,market,-0.6883502088601311,-0.15603508323321127,other Location values
+B basic + history,Location,hotel,0.7259283962209963,0.15597543239026926,other Location values
+B basic + history,Location,restaurant,0.3542706121378381,0.06305885167513055,other Location values
+B basic + history,Location,sightseeing,-0.7998250971987867,-0.1343270345428642,other Location values
+B basic + history,Location,camping,0.5661062133465988,0.07465308181357204,other Location values
+B basic + history,Location,golf,0.5981106869565596,0.07255404674128171,other Location values
+B basic + history,Location,accommodation,2.562056642243037,0.15921986859578113,other Location values
+B basic + history,Location,bus garage,1.2332434353455948,0.032911417950636214,other Location values
+B basic + history,ChargerType,0,-1.2017104265145633,-0.5759369010453403,other ChargerType values
+B basic + history,ChargerType,1,1.2017104265158967,0.5759369010459794,other ChargerType values
+B basic + history,ChargerCompany,0,-0.6778663397674799,-0.3311070020011583,other ChargerCompany values
+B basic + history,ChargerCompany,1,0.677866339750842,0.3311070019930314,other ChargerCompany values
+B basic + history,weekday,Fri,-0.011075126569484825,-0.003982061890791592,other weekday values
+B basic + history,weekday,Wed,0.06296157810566329,0.022594386472264548,other weekday values
+B basic + history,weekday,Thu,0.12400772342371441,0.04404385490901452,other weekday values
+B basic + history,weekday,Tue,-0.15874829305512686,-0.05627483989317913,other weekday values
+B basic + history,weekday,Mon,-0.00710382903387225,-0.002494450418494283,other weekday values
+B basic + history,weekday,Sat,-0.21135426089955894,-0.07277105456413038,other weekday values
+B basic + history,weekday,Sun,0.22521401898707807,0.07284410177550145,other weekday values

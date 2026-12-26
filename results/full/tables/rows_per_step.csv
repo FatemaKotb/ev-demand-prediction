@@ -1,0 +1,7 @@
+step,rows
+raw rows,72856
+"readable IDs, dates and demand",72856
+without repeated sessions,72843
+"end after start, demand above 0",72796
+without user ID 0,41270
+used in this run,41270
