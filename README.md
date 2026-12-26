@@ -49,6 +49,8 @@ requirements.txt           Python packages
    docker compose run --rm driver --full
    ```
 
+   The quick check fits in about 3 GB of Docker memory. The full dataset needs more: put `SPARK_MEMORY=2g` in a file called `.env` before starting the cluster.
+
 4. Stop the cluster.
 
    ```bash

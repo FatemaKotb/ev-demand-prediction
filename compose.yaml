@@ -5,6 +5,11 @@ x-spark: &spark
   image: ev-demand-prediction
   volumes:
     - .:/app
+  # Keeps every Java process small. A quick check then fits in about 3 GB of memory.
+  environment:
+    SPARK_DAEMON_MEMORY: 128m
+    MALLOC_ARENA_MAX: "2"
+    JAVA_TOOL_OPTIONS: "-XX:+UseSerialGC -XX:TieredStopAtLevel=1"
 
 services:
   master:
@@ -15,7 +20,7 @@ services:
 
   worker:
     <<: *spark
-    command: spark-class org.apache.spark.deploy.worker.Worker spark://master:7077 --cores 2 --memory 2g
+    command: spark-class org.apache.spark.deploy.worker.Worker spark://master:7077 --cores 1 --memory ${SPARK_MEMORY:-512m}
     depends_on:
       - master
     deploy:
@@ -24,7 +29,7 @@ services:
   # Runs main.py on the cluster. It only starts with "docker compose run".
   driver:
     <<: *spark
-    entrypoint: spark-submit --master spark://master:7077 --driver-memory 2g --executor-memory 2g main.py
+    entrypoint: spark-submit --master spark://master:7077 --driver-memory ${SPARK_MEMORY:-512m} --executor-memory ${SPARK_MEMORY:-512m} main.py
     depends_on:
       - worker
     profiles:
