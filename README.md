@@ -41,13 +41,6 @@ docker compose run --rm driver   # quick check, add --full for the full dataset
 docker compose down              # stop the cluster
 ```
 
-On several machines, with the dependencies installed on each one and the data on storage that all of them can read:
-
-```bash
-export EV_DATA_DIR=hdfs:///path/to/ev-demand   # the folder that holds raw/ChargingRecords.csv
-spark-submit --master spark://MASTER:7077 --driver-memory 4g --executor-memory 4g main.py --full
-```
-
 ## Results
 
 Test-set performance on the full dataset (errors in kWh):
