@@ -36,15 +36,6 @@ requirements.txt           Python packages
 
 ### On Docker
 
-#### Configuration
-
-| Setting | Value | Change it in |
-|---|---|---|
-| Rows | 50 | `--full` in step 3, for the full dataset |
-| Driver memory | 2 GB | `--driver-memory` in `compose.yaml` |
-| Workers | 2, with 2 cores each | `replicas` and `--cores` in `compose.yaml` |
-| Memory per worker | 2 GB | `--memory` and `--executor-memory` in `compose.yaml` |
-
 #### Steps
 
 1. Save [the dataset](https://www.kaggle.com/datasets/vishonika/ev-charging-transactions-south-korea-2021-22) as `data/raw/ChargingRecords.csv`.
