@@ -43,21 +43,42 @@ docker compose down              # stop the cluster
 
 ## Results
 
-Test-set performance on the full dataset (errors in kWh):
+Test-set performance on the full dataset. RMSE and MAE are in kWh, where lower is better. For R², higher is better.
 
-| Model | RMSE (A) | RMSE (B) | MAE (B) | R² (B) |
-|---|---|---|---|---|
-| Linear Regression | | | | |
-| Regression Tree | | | | |
-| Random Forest | | | | |
-| Gradient Boosting | | | | |
-| XGBoost | | | | |
-| Stacking | | | | |
+### Baselines
+
+Two simple guesses without any model: the average energy of all training and validation sessions, and the user's own past average. A useful model has to beat both.
 
 | Baseline | RMSE | MAE | R² |
 |---|---|---|---|
 | Mean energy | | | |
 | User's past average | | | |
+
+### A: basic inputs
+
+The models only know the time, the location and the charger. They know nothing about the user.
+
+| Model | RMSE | MAE | R² |
+|---|---|---|---|
+| Linear Regression | | | |
+| Regression Tree | | | |
+| Random Forest | | | |
+| Gradient Boosting | | | |
+| XGBoost | | | |
+| Stacking | | | |
+
+### B: basic inputs and charging history
+
+The same models also know the user's earlier sessions, such as how many there were and how much energy they used. The difference from A shows what history adds.
+
+| Model | RMSE | MAE | R² |
+|---|---|---|---|
+| Linear Regression | | | |
+| Regression Tree | | | |
+| Random Forest | | | |
+| Gradient Boosting | | | |
+| XGBoost | | | |
+| Stacking | | | |
 
 ## Credits
 
