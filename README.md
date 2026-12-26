@@ -1,56 +1,88 @@
-# EV charging demand prediction
+# Electric Vehicle Charging Demand Prediction with PySpark
 
-**Question:** when a car plugs in, can we predict how much energy (kWh) the session will use?
+A PySpark pipeline that predicts how much energy (kWh) an electric vehicle charging session will use at the moment the car plugs in. Five regression models and a stacking ensemble are compared with two simple baselines on 41,270 real charging sessions from South Korea. Each model is trained twice, with and without the user's charging history, to measure how much past behaviour improves the predictions.
 
-Built with PySpark for CMP735 Data Analytics and Business Intelligence, Cairo University.
+Course project for CMP735 Data Analytics and Business Intelligence, Cairo University.
 
-## Setup
-
-1. Install Python 3.10 or newer and Java 17 or 21. The full run needs about 6 GB of free memory.
-2. Run `pip install -r requirements.txt`.
-3. Download the [dataset](https://doi.org/10.6084/m9.figshare.22495141.v1) and save it as `data/raw/ChargingRecords.csv`.
-
-On Windows, Spark needs extra Hadoop files to save data. WSL or Google Colab avoids that.
-
-## Run
-
-Run the notebooks in order, 01 to 05, or run everything at once:
+## Structure
 
 ```
-python main.py                    # quick check with MAX_ROWS rows
-python main.py --max-rows 20000   # any other size
-python main.py --full             # the full dataset
+main.py                    runs every stage in order
+src/
+  prepare.py               1. load and clean the sessions
+  explore.py               2. summary statistics and figures
+  features.py              3. time and history inputs, split by time
+  train.py                 4. tune and train every model
+  evaluate.py              5. scores and figures on the test set
+  config.py                settings, such as the number of rows
+notebooks/                 01 to 05: the same stages, one notebook each
+  kaggle_run.ipynb         every stage in one notebook, for Kaggle
+reference/authors_r_code/  R scripts of the dataset's authors
+compose.yaml, Dockerfile   a small Spark cluster in Docker
 ```
 
-The notebooks take the number of rows from `MAX_ROWS` in `src/config.py`. The final results need the full dataset (`MAX_ROWS = None`). Smaller runs only check that the code works, so they also try fewer parameters and smaller models.
+## Running it
 
-## Stages
+Needs Python 3.10 or newer, Java 17 or 21, and about 6 GB of free memory for the full run.
 
-| Notebook | Script | What it does |
-|---|---|---|
-| `01_prepare_data` | `src/prepare.py` | Loads and cleans the sessions, removes user ID 0, limits the rows |
-| `02_explore_data` | `src/explore.py` | Summary statistics and figures |
-| `03_build_features` | `src/features.py` | Time and history inputs, split by time |
-| `04_train_models` | `src/train.py` | Tunes and trains every model |
-| `05_evaluate_compare` | `src/evaluate.py` | Scores and figures that compare the models |
+1. Install the dependencies: `pip install -r requirements.txt`
+2. Download the [dataset](https://doi.org/10.6084/m9.figshare.22495141.v1) and save it as `data/raw/ChargingRecords.csv`.
+3. Run the notebooks in order, or run everything at once:
+
+```bash
+python main.py          # quick check with 50 rows
+python main.py --full   # the full dataset
+```
+
+The notebooks read the number of rows from `MAX_ROWS` in `src/config.py`, where `None` means the full dataset. Small runs only check that the code works.
+
+Results are saved in `results/full` or `results/test_50_rows`: a report, the tables, 14 figures and the run log. If a run stops halfway, running it again skips the finished models.
+
+On Windows, use Docker, WSL or Kaggle, because Spark needs extra Hadoop files there.
+
+Seed 42 throughout.
+
+### On a Spark cluster
+
+With [Docker](https://docs.docker.com/get-started/get-docker/), a master and two workers run on one computer. No Python or Java is needed, but the cluster can use up to about 8 GB of memory.
+
+```bash
+docker compose up -d --build            # start the cluster, listed at http://localhost:8080
+docker compose run --rm driver          # quick check, add --full for the full dataset
+docker compose down                     # stop the cluster
+```
+
+On several machines, install the dependencies on each one and put the `raw` folder on storage that all of them can read:
+
+```bash
+export EV_DATA_DIR=hdfs:///path/to/ev-demand
+spark-submit --master spark://MASTER:7077 --driver-memory 4g --executor-memory 4g main.py --full
+```
 
 ## Method
 
-- **Inputs:** only what is known at plug-in. The current session's end time, duration and energy are never used, and earlier sessions count only if they had already ended.
-- **Split:** by time. The oldest 70% of sessions train, the next 15% validate, the newest 15% test.
-- **Models:** Linear Regression, Regression Tree, Random Forest, Gradient Boosting, XGBoost, and stacking, which combines the other five.
-- **Baselines:** the mean energy, and the user's own past average.
-- **Choice of model:** by validation error only. Each finished model predicts the test set once, and those scores never influence a choice. Stacking gets its validation score from five folds of the validation set.
-- **Final models:** with the best parameters chosen, the model and its preprocessing are fitted again on training + validation, then predict the test set.
+- **Inputs:** only what is known at plug-in. Experiment A uses time, location and charger. Experiment B adds the user's past sessions that had already ended.
+- **Split:** by time, with the oldest 70% of sessions for training, the next 15% for validation and the newest 15% for testing.
+- **Model choice:** by validation error only. The chosen settings are then fitted again on training + validation.
+- **Effect of history:** a bootstrap over the test users gives a 95% interval for the difference between A and B.
 
-## Experiments
+## Results
 
-| Experiment | Inputs |
-|---|---|
-| A | Basic: time, location and charger |
-| B | Basic + past charging history |
+Test-set performance on the full dataset (errors in kWh):
 
-Comparing A and B shows how much a user's past charging improves the predictions. A bootstrap over the test users gives a 95% interval for the difference (Figure 9). If the interval includes 0, the difference could be chance.
+| Model | RMSE (A) | RMSE (B) | MAE (B) | R² (B) |
+|---|---|---|---|---|
+| Linear Regression | | | | |
+| Regression Tree | | | | |
+| Random Forest | | | | |
+| Gradient Boosting | | | | |
+| XGBoost | | | | |
+| Stacking | | | | |
+
+| Baseline | RMSE | MAE | R² |
+|---|---|---|---|
+| Mean energy | | | |
+| User's past average | | | |
 
 ## Limitations
 
@@ -58,45 +90,13 @@ Comparing A and B shows how much a user's past charging improves the predictions
 - **One operator, one country, one year:** other places and years may differ.
 - **One time split:** the test set covers only 18 August to 30 September 2022, so the results may differ in other months.
 
-## Results
-
-Every run size has its own folder: `results/full` for the full dataset, and for example `results/test_50_rows` for a test run. Each folder holds:
-
-- `report.txt`: the best model and all tables in one readable file.
-- `tables`: each table as a CSV, including the numbers behind the figures under the same names. `test_predictions.csv` has the prediction of every model for every test session.
-- `figures`: 14 numbered figures. 1–7 describe the data, 8–11 the models, and 12–14 the errors.
-- `run_log.txt`: the progress of the training.
-
-Each model is saved as soon as it finishes, in `results/models`, with its predictions. If a run stops halfway, running it again skips the finished models. They are only reused when the rows, the inputs and the model settings are the same. Deleting `results/checkpoints` trains everything again.
-
-## Run on Kaggle
-
-`notebooks/kaggle_run.ipynb` clones this repo, runs every stage in its own cell and saves the results as one zip. Its first cell lists what it needs. XGBoost trains on the GPU when there is one, and Spark's own models use the CPU.
-
-## Run on a cluster
-
-### On one computer, with Docker
-
-`compose.yaml` starts a small cluster: a master and two workers, each in its own container. It needs [Docker](https://docs.docker.com/get-started/get-docker/) and the dataset in `data/raw`, but no Python or Java.
-
-```
-docker compose up -d --build            # start the cluster, slow the first time
-docker compose run --rm driver          # quick check with MAX_ROWS rows
-docker compose run --rm driver --full   # the full dataset
-docker compose down                     # stop the cluster
-```
-
-The workers are listed at http://localhost:8080 while the cluster runs. The results are saved in `results`, as in a normal run. The cluster can use up to about 8 GB of memory.
-
-### On several machines
-
-Every machine needs Python with `requirements.txt` installed. Put the `raw` folder on storage that all of them can read, then:
-
-```
-export EV_DATA_DIR=hdfs:///path/to/ev-demand
-spark-submit --master spark://MASTER:7077 --driver-memory 4g --executor-memory 4g main.py --full
-```
-
 ## Credits
 
-Dataset and the R scripts in `reference/authors_r_code`: Baek, K., Lee, E. & Kim, J. *A dataset for multi-faceted analysis of electric vehicle charging transactions.* Scientific Data 11, 262 (2024). https://doi.org/10.1038/s41597-024-02942-9 (CC BY 4.0)
+Dataset and R scripts: Baek, K., Lee, E. & Kim, J. *A dataset for multi-faceted analysis of electric vehicle charging transactions.* Scientific Data 11, 262 (2024). https://doi.org/10.1038/s41597-024-02942-9 (CC BY 4.0)
+
+Code licensed under MIT.
+
+## Contributors
+
+| [<img src="https://github.com/FatemaKotb.png" width="80" alt="Fatema Kotb"/><br/>Fatema Kotb](https://github.com/FatemaKotb) | [<img src="https://github.com/chiz8622.png" width="80" alt="Chahd ElZalaki"/><br/>Chahd ElZalaki](https://github.com/chiz8622) |
+|:-:|:-:|
