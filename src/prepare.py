@@ -24,7 +24,7 @@ def load_raw(spark: SparkSession, path: str = config.RAW_CSV) -> DataFrame:
         text = F.concat_ws(" ", F.trim(F.col(day)), F.trim(F.col(time)))
         return F.regexp_replace(text, "/", "-").try_cast("timestamp")
 
-    columns = [
+    return raw.select(
         F.col("UserID").try_cast("int").alias("UserID"),
         F.trim("ChargerID").alias("ChargerID"),
         F.trim("ChargerCompany").alias("ChargerCompany"),
@@ -33,13 +33,7 @@ def load_raw(spark: SparkSession, path: str = config.RAW_CSV) -> DataFrame:
         to_datetime("StartDay", "StartTime").alias("StartDatetime"),
         to_datetime("EndDay", "EndTime").alias("EndDatetime"),
         F.col("Demand").try_cast("double").alias("Demand"),
-    ]
-    # Not every published copy of the dataset has these two columns.
-    if "ChargerCapacity" in raw.columns:
-        columns.append(F.col("ChargerCapacity").try_cast("double").alias("ChargerCapacity"))
-    if "ChargerACDC" in raw.columns:
-        columns.append(F.trim("ChargerACDC").alias("ChargerACDC"))
-    return raw.select(columns)
+    )
 
 
 def clean(df: DataFrame) -> tuple[DataFrame, dict]:

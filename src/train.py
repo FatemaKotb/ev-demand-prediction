@@ -80,8 +80,6 @@ def make_models(quick: bool) -> dict:
 def make_preprocessor(train: DataFrame, feature_set: str) -> Pipeline:
     """Fill gaps, encode the categories and scale. Fitted on training data only."""
     numeric, categorical = features.FEATURE_SETS[feature_set]
-    numeric = [c for c in numeric if c in train.columns]
-    categorical = [c for c in categorical if c in train.columns]
     indexed = [f"{c}_index" for c in categorical]
     encoded = [f"{c}_vector" for c in categorical]
     filled = [f"{c}_filled" for c in numeric]

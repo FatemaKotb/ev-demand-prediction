@@ -10,8 +10,8 @@ from pyspark.sql import DataFrame, SparkSession, Window, functions as F
 
 from src import config, plots, report
 
-BASIC_NUMERIC = ["hour_sin", "hour_cos", "is_weekend", "ChargerCapacity"]
-BASIC_CATEGORICAL = ["Location", "ChargerType", "ChargerCompany", "ChargerACDC", "weekday"]
+BASIC_NUMERIC = ["hour_sin", "hour_cos", "is_weekend"]
+BASIC_CATEGORICAL = ["Location", "ChargerType", "ChargerCompany", "weekday"]
 HISTORY = [
     "past_sessions", "has_history", "avg_past_demand", "min_past_demand",
     "max_past_demand", "last_demand", "days_since_last",
