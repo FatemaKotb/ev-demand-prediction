@@ -27,16 +27,12 @@ requirements.txt           Python packages
 
 ### On Kaggle
 
-#### Steps
-
 1. Upload `main.ipynb` and add [the dataset](https://www.kaggle.com/datasets/vishonika/ev-charging-transactions-south-korea-2021-22) as an input.
 2. Turn on Internet and choose a GPU in the notebook settings.
 3. Run all the cells, first as a quick check with 50 rows (`MAX_ROWS = 50`), then on the full dataset (`MAX_ROWS = None`).
 4. Download the results as one zip from the notebook's output.
 
 ### On Docker
-
-#### Steps
 
 1. Save [the dataset](https://www.kaggle.com/datasets/vishonika/ev-charging-transactions-south-korea-2021-22) as `data/raw/ChargingRecords.csv`.
 2. Start the cluster. To check that both workers are running, open http://localhost:8080 in your browser.
