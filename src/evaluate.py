@@ -265,7 +265,7 @@ def plot_error_by_history(spark: SparkSession, predictions: DataFrame, winner: p
         part = errors[errors["model"] == name]
         ax.plot(part["step"].map(place), part["mae"], marker="o", label=name, **style)
     ax.set_xticks(range(len(counts)), [f"{r.past_sessions}\n({r.sessions:,})" for r in counts.itertuples()])
-    ax.set_ylim(bottom=0)
+    ax.set_ylim(0, 1.1 * errors["mae"].max())
     ax.set(title="Test error by how much history a user has",
            xlabel="Past sessions of the user, with the number of test sessions", ylabel="MAE (kWh)")
     ax.grid(axis="y")
