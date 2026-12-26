@@ -1,6 +1,8 @@
 # Electric Vehicle Charging Demand Prediction with PySpark
 
-A PySpark pipeline that predicts how much energy (kWh) an electric vehicle charging session will use at the moment the car plugs in. Five regression models and a stacking ensemble are compared with two simple baselines on 41,270 real charging sessions from South Korea. Sessions without a user ID (43% of the data) are left out, because they have no charging history. Each model is trained without the user's charging history (A) and with it (B), to measure how much past behaviour improves the predictions.
+A PySpark pipeline that predicts how much energy (kWh) an electric vehicle charging session will use at the moment the car plugs in. It compares five regression models and a stacking ensemble with two simple baselines.
+
+Each model is trained without the user's charging history (A) and with it (B), to measure how much past behaviour improves the predictions. The data has 41,270 real charging sessions from South Korea. Sessions without a user ID (43% of the original data) are left out, because they have no charging history.
 
 Course project for CMP735 Data Analytics and Business Intelligence, Cairo University.
 
@@ -25,27 +27,37 @@ requirements.txt           Python packages
 
 Dataset: [EV Charging Transactions South Korea 2021-22](https://www.kaggle.com/datasets/vishonika/ev-charging-transactions-south-korea-2021-22).
 
-Open `main.ipynb` and run its cells in order. `MAX_ROWS = 50` under "Settings" is a quick check, and `MAX_ROWS = None` uses the full dataset. The report, tables and figures are saved in `results`. To run it on your own computer, the notebook's first cell lists what to install.
+Start with `main.ipynb` on Kaggle. It also works on your own computer, and its first cell lists what to install there. Docker runs the same stages on a small Spark cluster.
 
 ### On Kaggle
 
-1. Upload `main.ipynb` and add the dataset as an input.
-2. Turn on Internet, and choose a GPU to train XGBoost faster.
-
-### On a Spark cluster
-
-Docker runs a small cluster on one computer: a master and two workers. It uses `main.py`, which has the same stages as the notebook.
-
-**Configuration**, in `compose.yaml`:
+#### Configuration
 
 | Setting | Value | Change it in |
 |---|---|---|
-| Workers | 2 | `replicas` |
-| Cores per worker | 2 | `--cores` |
-| Memory per worker | 2 GB | `--memory` and `--executor-memory` |
-| Driver memory | 2 GB | `--driver-memory` |
+| Rows | 50 | `MAX_ROWS` in `main.ipynb`, `None` for the full dataset |
+| Driver memory | 12 GB | `EV_DRIVER_MEMORY` in `main.ipynb` |
+| Internet | On | Kaggle's notebook settings |
+| Accelerator | GPU, only used by XGBoost | Kaggle's notebook settings |
 
-**Steps**
+#### Steps
+
+1. Upload `main.ipynb` and add the dataset as an input.
+2. Run all the cells, first as a quick check with 50 rows, then on the full dataset.
+3. Download the results as one zip from the notebook's output.
+
+### On Docker
+
+#### Configuration
+
+| Setting | Value | Change it in |
+|---|---|---|
+| Rows | 50 | `--full` in step 3, for the full dataset |
+| Driver memory | 2 GB | `--driver-memory` in `compose.yaml` |
+| Workers | 2, with 2 cores each | `replicas` and `--cores` in `compose.yaml` |
+| Memory per worker | 2 GB | `--memory` and `--executor-memory` in `compose.yaml` |
+
+#### Steps
 
 1. Save the dataset as `data/raw/ChargingRecords.csv`.
 2. Start the cluster. The workers are listed at http://localhost:8080.
@@ -54,7 +66,7 @@ Docker runs a small cluster on one computer: a master and two workers. It uses `
    docker compose up -d --build
    ```
 
-3. Run the project, first as a quick check with 50 rows, then on the full dataset.
+3. Run the project, first as a quick check with 50 rows, then on the full dataset. The results are saved in `results`.
 
    ```bash
    docker compose run --rm driver
