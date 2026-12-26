@@ -34,7 +34,7 @@ Open `main.ipynb` and run its cells in order. `MAX_ROWS = 50` under "Settings" i
 
 ### On a Spark cluster
 
-With [Docker](https://docs.docker.com/get-started/get-docker/), a master and two workers run on one computer. Save the dataset as `data/raw/ChargingRecords.csv` first. The cluster runs `main.py`, which has the same stages as the notebook.
+With Docker, a master and two workers run on one computer. Save the dataset as `data/raw/ChargingRecords.csv` first. The cluster runs `main.py`, which has the same stages as the notebook.
 
 ```bash
 docker compose up -d --build     # start the cluster, listed at http://localhost:8080
