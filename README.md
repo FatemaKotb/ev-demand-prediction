@@ -7,41 +7,54 @@ Course project for CMP735 Data Analytics and Business Intelligence, Cairo Univer
 ## Structure
 
 ```
-main.py                    runs every stage in order
-main.ipynb                 the same, with the tables and figures shown on the way
+main.ipynb                 start here: runs every stage and shows the tables and figures
+main.py                    the same stages as a script, used by the Spark cluster
 src/
   prepare.py               1. load and clean the sessions
   explore.py               2. summary statistics and figures
   features.py              3. time and history inputs, split by time
   train.py                 4. tune and train every model
   evaluate.py              5. scores and figures on the test set
-  config.py                settings, such as the number of rows
+  config.py                settings, such as the split and the random seed
 reference/authors_r_code/  R scripts of the dataset's authors
 compose.yaml, Dockerfile   a small Spark cluster in Docker
 ```
 
 ## Running it
 
-Needs Python 3.10 or newer, Java 17 or 21, and about 6 GB of free memory for the full run.
+Everything runs from `main.ipynb`, on your own computer or on Kaggle. It finds out by itself where it is.
 
-1. Install the dependencies: `pip install -r requirements.txt`
-2. Download the [dataset](https://doi.org/10.6084/m9.figshare.22495141.v1) and save it as `data/raw/ChargingRecords.csv`.
-3. Run `main.py`, or open `main.ipynb` and run its cells in order:
+**On your computer**
 
-```bash
-python main.py          # quick check with 50 rows
-python main.py --full   # the full dataset
-```
+1. Install Python 3.10 or newer and Java 17 or 21. The full run needs about 6 GB of free memory.
+2. Install the dependencies: `pip install -r requirements.txt`
+3. Download the [dataset](https://doi.org/10.6084/m9.figshare.22495141.v1) and save it as `data/raw/ChargingRecords.csv`.
+4. Open `main.ipynb` and run its cells in order.
 
-In the notebook, set `MAX_ROWS = None` under "Settings" for the full dataset. Small runs only check that the code works.
+On Windows, use WSL or Kaggle, because Spark needs extra Hadoop files there.
 
-`main.ipynb` also runs on Kaggle, where it gets the code by itself and can use a GPU. Its first cell lists what it needs there.
+**On Kaggle**
 
-Results are saved in `results/full` or `results/test_50_rows`: a report, the tables, 14 figures and the run log. If a run stops halfway, running it again skips the finished models.
+1. Upload `main.ipynb`, and add `ChargingRecords.csv` to it as an input.
+2. Turn on Internet in the notebook settings, and choose a GPU to train XGBoost faster.
+3. Run all cells. The notebook gets the code from GitHub and installs what is missing.
 
-On Windows, use Docker, WSL or Kaggle, because Spark needs extra Hadoop files there.
+### What to change
 
-Seed 42 throughout.
+| Setting | Where | Meaning |
+|---|---|---|
+| `MAX_ROWS` | `main.ipynb`, under "Settings" | `50` is a quick check that everything works. `None` uses the full dataset |
+| `REPO`, `BRANCH` | `main.ipynb`, under "Settings" | Where Kaggle gets the code. Change them if you use a fork |
+| `TRAIN_SHARE`, `VALIDATION_SHARE` | `src/config.py` | Size of the training and validation sets. The rest is for testing |
+| `SEED` | `src/config.py` | Random seed, 42 for all results |
+| `DRIVER_MEMORY` | `src/config.py` | Memory for Spark on your computer |
+| Parameters to try | `make_models` in `src/train.py` | The values that are tuned for each model |
+
+Kaggle uses the code on GitHub, so changes in `src` only count there after they are pushed.
+
+### Where the results are
+
+The results are saved in `results/full` for the full dataset, or for example `results/test_50_rows` for a small run: a report, the tables, 14 figures and the run log. On Kaggle, they are also packed into one zip to download. If a run stops halfway, running the notebook again skips the finished models.
 
 ## Method
 
@@ -76,7 +89,7 @@ Test-set performance on the full dataset (errors in kWh):
 
 ## Running on a Spark cluster
 
-With [Docker](https://docs.docker.com/get-started/get-docker/), a master and two workers run on one computer. No Python or Java is needed, but the cluster can use up to about 8 GB of memory.
+The cluster runs `main.py`, which has the same stages as the notebook. With [Docker](https://docs.docker.com/get-started/get-docker/), a master and two workers run on one computer. No Python or Java is needed, but the cluster can use up to about 8 GB of memory.
 
 ```bash
 docker compose up -d --build            # start the cluster, listed at http://localhost:8080
