@@ -7,4 +7,6 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# A new pip can resume a broken download, and the cache keeps finished ones for the next try.
+RUN pip install --no-cache-dir --upgrade pip
+RUN --mount=type=cache,target=/root/.cache/pip pip install --timeout 120 --resume-retries 20 -r requirements.txt
