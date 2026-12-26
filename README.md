@@ -24,16 +24,9 @@ compose.yaml, Dockerfile   a small Spark cluster in Docker
 
 Open `main.ipynb` and run its cells in order. `MAX_ROWS = 50` under "Settings" is a quick check, and `MAX_ROWS = None` uses the full dataset. The report, tables and figures are saved in `results`.
 
-### On your computer
-
-Needs Python 3.10 or newer, Java 17 or 21, and about 6 GB of free memory for the full run. On Windows, use WSL or Kaggle.
-
-1. Install the dependencies: `pip install -r requirements.txt`
-2. Download the [dataset](https://doi.org/10.6084/m9.figshare.22495141.v1) and save it as `data/raw/ChargingRecords.csv`.
-
 ### On Kaggle
 
-1. Upload `main.ipynb` and add `ChargingRecords.csv` as an input.
+1. Upload `main.ipynb` and add the [dataset](https://doi.org/10.6084/m9.figshare.22495141.v1), `ChargingRecords.csv`, as an input.
 2. Turn on Internet, and choose a GPU to train XGBoost faster.
 
 ### On a Spark cluster
