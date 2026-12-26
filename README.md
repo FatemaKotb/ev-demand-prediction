@@ -26,12 +26,12 @@ Open `main.ipynb` and run its cells in order. `MAX_ROWS = 50` under "Settings" i
 
 ### On Kaggle
 
-1. Upload `main.ipynb` and add the [dataset](https://doi.org/10.6084/m9.figshare.22495141.v1), `ChargingRecords.csv`, as an input.
+1. Upload `main.ipynb` and add [this dataset](https://www.kaggle.com/datasets/vishonika/ev-charging-transactions-south-korea-2021-22) as an input.
 2. Turn on Internet, and choose a GPU to train XGBoost faster.
 
 ### On a Spark cluster
 
-With [Docker](https://docs.docker.com/get-started/get-docker/), a master and two workers run on one computer, with the dataset in `data/raw`. This runs `main.py`, which has the same stages as the notebook.
+With [Docker](https://docs.docker.com/get-started/get-docker/), a master and two workers run on one computer, with the [dataset](https://doi.org/10.6084/m9.figshare.22495141.v1) saved as `data/raw/ChargingRecords.csv`. This runs `main.py`, which has the same stages as the notebook.
 
 ```bash
 docker compose up -d --build     # start the cluster, listed at http://localhost:8080
