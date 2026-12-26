@@ -50,7 +50,7 @@ The notebooks take the number of rows from `MAX_ROWS` in `src/config.py`. The fi
 | A | Basic: time, location and charger |
 | B | Basic + past charging history |
 
-Comparing A and B shows how much a user's past charging improves the predictions. A bootstrap over the test users gives a 95% interval for the difference (`history_effect.csv`). If the interval includes 0, the difference could be chance.
+Comparing A and B shows how much a user's past charging improves the predictions. A bootstrap over the test users gives a 95% interval for the difference (Figure 9). If the interval includes 0, the difference could be chance.
 
 ## Limitations
 
@@ -63,7 +63,7 @@ Every run size has its own folder: `results/full` for the full dataset, and for 
 
 - `report.txt`: the best model and all tables in one readable file.
 - `tables`: each table as a CSV, including the numbers behind the figures under the same names. `test_predictions.csv` has the prediction of every model for every test session.
-- `figures`: 13 numbered figures. 1–7 describe the data, 8–10 the models, and 11–13 the errors.
+- `figures`: 14 numbered figures. 1–7 describe the data, 8–11 the models, and 12–14 the errors.
 - `run_log.txt`: the progress of the training.
 
 Each model is saved as soon as it finishes, in `results/models`, with its predictions. If a run stops halfway, running it again skips the finished models. They are only reused when the rows, the inputs and the model settings are the same. Deleting `results/checkpoints` trains everything again.

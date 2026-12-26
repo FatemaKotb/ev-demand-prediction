@@ -141,8 +141,28 @@ def plot_models(scores: pd.DataFrame):
     return plots.save(fig, "08_model_comparison", table.reset_index())
 
 
+def plot_history_effect(effect: pd.DataFrame):
+    """Figure 9: change in test error when history is added. Lines are 95% intervals."""
+    rows = np.arange(len(effect))[::-1]
+    color, marker = plots.EXPERIMENTS["B basic + history"]
+    fig, ax = plt.subplots(figsize=plots.WIDE)
+    ax.axvline(0, color=plots.INK, linewidth=1)
+    ax.hlines(rows, effect["low_95"], effect["high_95"], color=color, linewidth=2, alpha=0.6)
+    ax.scatter(effect["change"], rows, s=55, color=color, marker=marker, zorder=3)
+    ax.set_yticks(rows, effect["model"])
+    ax.set_ylim(-0.6, len(effect) - 0.4)
+    ax.set(title="Effect of adding charging history",
+           xlabel="Change in test RMSE (kWh). Left of zero: history helps")
+    ax.grid(axis="x")
+    style = {"color": color, "linestyle": ""}
+    fig.legend(handles=[plt.Line2D([], [], label="Change on the test set", marker=marker, **style),
+                        plt.Line2D([], [], label="95% interval (bootstrap over users)", color=color, alpha=0.6)],
+               loc="outside lower center", ncols=2)
+    return plots.save(fig, "09_history_effect", effect)
+
+
 def plot_overfitting(scores: pd.DataFrame):
-    """Figure 9: training and validation error of each model. A long line means overfitting."""
+    """Figure 10: training and validation error of each model. A long line means overfitting."""
     table = overfitting(scores)
     names = [n for n in FEATURE_SETS if n in table.index.get_level_values("feature_set")]
     fig, axes = plt.subplots(1, 2, figsize=plots.WIDE, sharex=True, sharey=True)
@@ -165,11 +185,11 @@ def plot_overfitting(scores: pd.DataFrame):
     fig.legend(handles=[plt.Line2D([], [], label="Training", markerfacecolor="white", **style),
                         plt.Line2D([], [], label="Validation", **style)],
                loc="outside lower center", ncols=2)
-    return plots.save(fig, "09_overfitting", table.reset_index())
+    return plots.save(fig, "10_overfitting", table.reset_index())
 
 
 def plot_importance(scores: pd.DataFrame, top: int = 12):
-    """Figure 10: what the best single model relies on. Stacking has no inputs of its own."""
+    """Figure 11: what the best single model relies on. Stacking has no inputs of its own."""
     winner = best_model(scores[scores["model"] != STACK])
     table = pd.read_csv(report.table_path("importance"))
     table = table[(table["feature_set"] == winner["feature_set"]) & (table["model"] == winner["model"])]
@@ -181,21 +201,21 @@ def plot_importance(scores: pd.DataFrame, top: int = 12):
     ax.set(title=f"What the best single model relies on ({winner['model']}, {winner['feature_set'][0]})", xlabel="Share of total importance (%)")
     ax.margins(x=0.1)
     ax.grid(axis="x")
-    return plots.save(fig, "10_input_importance", table[["name", "input", "share"]])
+    return plots.save(fig, "11_input_importance", table[["name", "input", "share"]])
 
 
 def plot_predictions(predictions: DataFrame, winner: pd.Series):
-    """Figure 11: predicted against actual energy for every test session."""
+    """Figure 12: predicted against actual energy for every test session."""
     points = pick(predictions, winner).select("Demand", "prediction").toPandas()
     fig, ax = plt.subplots(figsize=plots.TALL)
     plots.density(ax, points["Demand"], points["prediction"], float(points.max().max()))
     ax.set(title=f"Predicted and actual energy ({winner['model']}, test set)",
            xlabel="Actual energy (kWh)", ylabel="Predicted energy (kWh)")
-    return plots.save(fig, "11_predicted_and_actual")
+    return plots.save(fig, "12_predicted_and_actual")
 
 
 def plot_error_by_size(predictions: DataFrame, winner: pd.Series, bin_kwh: int = 10):
-    """Figure 12: average error by session size.
+    """Figure 13: average error by session size.
 
     Any model that is not perfect pulls predictions towards the mean, so some
     overestimation on the left and underestimation on the right is expected.
@@ -216,11 +236,11 @@ def plot_error_by_size(predictions: DataFrame, winner: pd.Series, bin_kwh: int =
     ax.set(title=f"Average error by session size ({winner['model']}, test set)",
            xlabel="Actual energy (kWh), with the number of sessions", ylabel="Predicted − actual (kWh)")
     ax.grid(axis="y")
-    return plots.save(fig, "12_error_by_session_size", bins)
+    return plots.save(fig, "13_error_by_session_size", bins)
 
 
 def plot_error_by_history(spark: SparkSession, predictions: DataFrame, winner: pd.Series):
-    """Figure 13: test error by the number of earlier sessions that the user had."""
+    """Figure 14: test error by the number of earlier sessions that the user had."""
     steps = [(0, "0"), (1, "1–2"), (3, "3–5"), (6, "6–10"), (11, "11–20"), (21, "21–50"), (51, "51+")]
     group = F.lit(0)
     for i, (start, _) in enumerate(steps):
@@ -250,7 +270,7 @@ def plot_error_by_history(spark: SparkSession, predictions: DataFrame, winner: p
            xlabel="Past sessions of the user, with the number of test sessions", ylabel="MAE (kWh)")
     ax.grid(axis="y")
     fig.legend(*ax.get_legend_handles_labels(), loc="outside lower center", ncols=2)
-    return plots.save(fig, "13_error_by_history", errors[["model", "past_sessions", "sessions", "mae"]])
+    return plots.save(fig, "14_error_by_history", errors[["model", "past_sessions", "sessions", "mae"]])
 
 
 def save_predictions(spark: SparkSession, predictions: DataFrame) -> None:
@@ -276,13 +296,15 @@ def run(spark: SparkSession, max_rows=config.MAX_ROWS) -> dict:
     scores = score(predictions)
     winner = best_model(scores)
     plot_models(scores)
+    effect = history_effect(spark, predictions)
+    if len(effect):
+        plot_history_effect(effect)
     plot_overfitting(scores)
     plot_importance(scores)
     plot_predictions(predictions, winner)
     plot_error_by_size(predictions, winner)
     plot_error_by_history(spark, predictions, winner)
     history = score_by_history(predictions, winner)
-    effect = report.save_table(history_effect(spark, predictions), "history_effect")
     save_predictions(spark, predictions)
     report.save_table(scores.assign(best_on_validation=(scores[["feature_set", "model"]] == winner).all(axis=1)), "scores")
     for metric in ("mae", "r2"):

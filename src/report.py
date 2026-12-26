@@ -22,15 +22,15 @@ SECTIONS = {
     "tuning_trials": "Every parameter combination that was tried (validation RMSE in kWh)",
     "scores": "Scores of every model",
     "08_model_comparison": "Figure 8: test RMSE (kWh)",
+    "09_history_effect": "Figure 9: change in test RMSE when history is added (kWh, 95% interval from a bootstrap over users)",
     "test_mae": "Test MAE (kWh)",
     "test_r2": "Test R2",
-    "history_effect": "Change in test RMSE when history is added (kWh, 95% interval from a bootstrap over users)",
-    "09_overfitting": "Figure 9: training and validation RMSE (kWh)",
+    "10_overfitting": "Figure 10: training and validation RMSE (kWh)",
     "best_model_by_history": "Best model on the test set, by whether the user has earlier sessions",
-    "10_input_importance": "Figure 10: input importance of the best model (%)",
+    "11_input_importance": "Figure 11: input importance of the best model (%)",
     "linear_coefficients": "Linear Regression coefficients (kWh). Categories only compare with each other",
-    "12_error_by_session_size": "Figure 12: average error by session size (kWh)",
-    "13_error_by_history": "Figure 13: test MAE by number of past sessions (kWh)",
+    "13_error_by_session_size": "Figure 13: average error by session size (kWh)",
+    "14_error_by_history": "Figure 14: test MAE by number of past sessions (kWh)",
 }
 
 
