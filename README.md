@@ -1,6 +1,6 @@
 # Electric Vehicle Charging Demand Prediction with PySpark
 
-A PySpark pipeline that predicts how much energy (kWh) an electric vehicle charging session will use at the moment the car plugs in. Five regression models and a stacking ensemble are compared with two simple baselines on 41,270 real charging sessions of identified users in South Korea. Each model is trained without the user's charging history (A) and with it (B), to measure how much past behaviour improves the predictions.
+A PySpark pipeline that predicts how much energy (kWh) an electric vehicle charging session will use at the moment the car plugs in. Five regression models and a stacking ensemble are compared with two simple baselines on 41,270 real charging sessions from South Korea. Sessions without a user ID (43% of the data) are left out, because they have no charging history. Each model is trained without the user's charging history (A) and with it (B), to measure how much past behaviour improves the predictions.
 
 Course project for CMP735 Data Analytics and Business Intelligence, Cairo University.
 
@@ -18,13 +18,14 @@ src/
   config.py                settings, such as the split and the random seed
 reference/authors_r_code/  R scripts of the dataset's authors
 compose.yaml, Dockerfile   a small Spark cluster in Docker
+requirements.txt           Python packages
 ```
 
 ## Running it
 
-Every way of running it uses the same dataset: [EV Charging Transactions South Korea 2021-22](https://www.kaggle.com/datasets/vishonika/ev-charging-transactions-south-korea-2021-22).
+Dataset: [EV Charging Transactions South Korea 2021-22](https://www.kaggle.com/datasets/vishonika/ev-charging-transactions-south-korea-2021-22).
 
-Open `main.ipynb` and run its cells in order. `MAX_ROWS = 50` under "Settings" is a quick check, and `MAX_ROWS = None` uses the full dataset. The report, tables and figures are saved in `results`.
+Open `main.ipynb` and run its cells in order. `MAX_ROWS = 50` under "Settings" is a quick check, and `MAX_ROWS = None` uses the full dataset. The report, tables and figures are saved in `results`. To run it on your own computer, the notebook's first cell lists what to install.
 
 ### On Kaggle
 
@@ -33,7 +34,7 @@ Open `main.ipynb` and run its cells in order. `MAX_ROWS = 50` under "Settings" i
 
 ### On a Spark cluster
 
-With [Docker](https://docs.docker.com/get-started/get-docker/), a master and two workers run on one computer, with the dataset saved as `data/raw/ChargingRecords.csv`. This runs `main.py`, which has the same stages as the notebook.
+With [Docker](https://docs.docker.com/get-started/get-docker/), a master and two workers run on one computer. Save the dataset as `data/raw/ChargingRecords.csv` first. The cluster runs `main.py`, which has the same stages as the notebook.
 
 ```bash
 docker compose up -d --build     # start the cluster, listed at http://localhost:8080
@@ -43,11 +44,11 @@ docker compose down              # stop the cluster
 
 ## Results
 
-Test-set performance on the full dataset. RMSE and MAE are in kWh, where lower is better. For R², higher is better.
+Test-set performance on the full dataset. The models are tested on the newest 15% of the sessions, which they never saw in training. RMSE and MAE are in kWh, where lower is better. For R², higher is better.
 
 ### Baselines
 
-Two simple guesses without any model: the average energy of all training and validation sessions, and the user's own past average. A useful model has to beat both.
+Two simple guesses without any model: the average energy of past sessions, and the user's own past average. A useful model has to beat both.
 
 | Baseline | RMSE | MAE | R² |
 |---|---|---|---|
