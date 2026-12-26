@@ -1,4 +1,4 @@
-"""Settings shared by the scripts and notebooks."""
+"""Settings shared by main.py and the notebook."""
 import os
 from pathlib import Path
 
