@@ -1,0 +1,31 @@
+# A small Spark cluster on one computer: a master and two workers, each in its own container.
+# Every container sees this folder as /app, so they all read and write the same files.
+x-spark: &spark
+  build: .
+  image: ev-demand-prediction
+  volumes:
+    - .:/app
+
+services:
+  master:
+    <<: *spark
+    command: spark-class org.apache.spark.deploy.master.Master --host master
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  worker:
+    <<: *spark
+    command: spark-class org.apache.spark.deploy.worker.Worker spark://master:7077 --cores 2 --memory 2g
+    depends_on:
+      - master
+    deploy:
+      replicas: 2
+
+  # Runs main.py on the cluster. It only starts with "docker compose run".
+  driver:
+    <<: *spark
+    entrypoint: spark-submit --master spark://master:7077 --driver-memory 2g --executor-memory 2g main.py
+    depends_on:
+      - worker
+    profiles:
+      - run

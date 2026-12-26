@@ -75,6 +75,21 @@ Each model is saved as soon as it finishes, in `results/models`, with its predic
 
 ## Run on a cluster
 
+### On one computer, with Docker
+
+`compose.yaml` starts a small cluster: a master and two workers, each in its own container. It needs [Docker](https://docs.docker.com/get-started/get-docker/) and the dataset in `data/raw`, but no Python or Java.
+
+```
+docker compose up -d --build            # start the cluster, slow the first time
+docker compose run --rm driver          # quick check with MAX_ROWS rows
+docker compose run --rm driver --full   # the full dataset
+docker compose down                     # stop the cluster
+```
+
+The workers are listed at http://localhost:8080 while the cluster runs. The results are saved in `results`, as in a normal run. The cluster can use up to about 8 GB of memory.
+
+### On several machines
+
 Every machine needs Python with `requirements.txt` installed. Put the `raw` folder on storage that all of them can read, then:
 
 ```
