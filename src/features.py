@@ -27,7 +27,7 @@ FEATURE_SETS = {
 def add_time_inputs(df: DataFrame) -> DataFrame:
     """Plug-in hour as a circle (23:00 is close to 00:00), weekday and weekend.
 
-    Month is left out on purpose: with one year of data split by time, the
+    Month is not an input: with one year of data split by time, the
     training data has almost no sessions from the test months.
     """
     hour = F.hour("StartDatetime") + F.minute("StartDatetime") / 60

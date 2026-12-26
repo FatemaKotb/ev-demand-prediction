@@ -2,7 +2,7 @@
 
 A PySpark pipeline that predicts how much energy (kWh) an electric vehicle charging session will use at the moment the car plugs in. It compares five regression models and a stacking ensemble with two simple baselines.
 
-Each model is trained without the user's charging history (A) and with it (B), to measure how much past behaviour improves the predictions. The data has 41,270 real charging sessions from South Korea. Sessions without a user ID (43% of the original data) are left out, because they have no charging history.
+We train each model without the user's charging history (A) and with it (B), to measure how much past behaviour improves the predictions. The data has 41,270 real charging sessions from South Korea. We leave out sessions without a user ID (43% of the original data), because they have no charging history.
 
 Course project for CMP735 Data Analytics and Business Intelligence, Cairo University.
 
@@ -35,7 +35,7 @@ requirements.txt           Python packages
 ### On Docker
 
 1. Save [the dataset](https://www.kaggle.com/datasets/vishonika/ev-charging-transactions-south-korea-2021-22) as `data/raw/ChargingRecords.csv`.
-2. Start the cluster. To check that both workers are running, open http://localhost:8080 in your browser.
+2. Start the cluster. The page http://localhost:8080 shows whether both workers are running.
 
    ```bash
    docker compose up -d --build
@@ -60,7 +60,7 @@ Test-set performance on the full dataset. The models are tested on the newest 15
 
 ### Baselines
 
-Two simple guesses without any model: the average energy of past sessions, and the user's own past average. A useful model has to beat both.
+Two simple guesses without any model: the average energy of past sessions, and the user's own past average. We use them to check that the models are worth training.
 
 | Baseline | RMSE | MAE | R² |
 |---|---|---|---|
@@ -82,7 +82,7 @@ The models only know the time, the location and the charger. They know nothing a
 
 ### B: basic inputs and charging history
 
-The same models also know the user's earlier sessions, such as how many there were and how much energy they used. The difference from A shows what history adds.
+The same models also know the user's earlier sessions, such as how many there were and how much energy they used. We compare these results with A to measure what history adds.
 
 | Model | RMSE | MAE | R² |
 |---|---|---|---|

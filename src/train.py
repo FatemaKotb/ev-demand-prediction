@@ -187,8 +187,8 @@ def coefficients(model, scaler, data: DataFrame) -> list[dict]:
     """Linear Regression coefficients with their signs, in kWh.
 
     "per_unit" is the change for one unit of the input, and "per_std" for one
-    standard deviation. Every category has its own column, so the coefficient of
-    a category only means something next to the other categories of that input.
+    standard deviation. Every category has its own column, so its
+    coefficient is only compared with the other categories of the same input.
     """
     rows = [{"input": "Intercept", "category": "", "per_unit": float(model.intercept), "per_std": None,
              "compare_with": ""}]
@@ -202,8 +202,8 @@ def coefficients(model, scaler, data: DataFrame) -> list[dict]:
 def stack(on_validation: dict, on_test: dict):
     """Learn how to combine the models from validation, then apply it to test.
 
-    A negative weight does not mean a bad model. The predictions are very alike,
-    so the weights use the small differences between them.
+    Weights can be negative, because the predictions of the models are very
+    similar and the weights use the small differences between them.
 
     The validation predictions come from folds: each part is predicted by weights
     learned on the other parts. That gives stacking a fair validation score.
@@ -219,8 +219,8 @@ def stack(on_validation: dict, on_test: dict):
 
     blender = Pipeline(stages=[
         VectorAssembler(inputCols=columns, outputCol="features"),
-        # Every input is already in kWh. Standardizing would blow up a model whose
-        # predictions are almost constant.
+        # Not standardized, because every input is already in kWh and scaling would
+        # exaggerate a model with almost constant predictions.
         LinearRegression(featuresCol="features", labelCol=config.TARGET, regParam=1.0,
                          standardization=False),
     ])

@@ -73,7 +73,7 @@ def test_table(scores: pd.DataFrame, metric: str = "rmse") -> pd.DataFrame:
 
 
 def overfitting(scores: pd.DataFrame) -> pd.DataFrame:
-    """Training against validation error. A wide gap means high variance."""
+    """Training against validation error, to check for overfitting."""
     table = scores[~scores["model"].isin([*BASELINES, STACK])].pivot(
         index=["feature_set", "model"], columns="split", values="rmse")[["train", "validation"]]
     table["gap"] = table["validation"] - table["train"]
@@ -162,7 +162,7 @@ def plot_history_effect(effect: pd.DataFrame):
 
 
 def plot_overfitting(scores: pd.DataFrame):
-    """Figure 10: training and validation error of each model. A long line means overfitting."""
+    """Figure 10: training and validation error of each model, to check for overfitting."""
     table = overfitting(scores)
     names = [n for n in FEATURE_SETS if n in table.index.get_level_values("feature_set")]
     fig, axes = plt.subplots(1, 2, figsize=plots.WIDE, sharex=True, sharey=True)
@@ -217,8 +217,8 @@ def plot_predictions(predictions: DataFrame, winner: pd.Series):
 def plot_error_by_size(predictions: DataFrame, winner: pd.Series, bin_kwh: int = 10):
     """Figure 13: average error by session size.
 
-    Any model that is not perfect pulls predictions towards the mean, so some
-    overestimation on the left and underestimation on the right is expected.
+    Some overestimation on the left and underestimation on the right is expected,
+    because predictions stay closer to the mean than the actual values.
     """
     size = F.least(F.floor(F.col("Demand") / bin_kwh) * bin_kwh, F.lit(60))
     bins = (
