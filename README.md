@@ -27,20 +27,12 @@ requirements.txt           Python packages
 
 ### On Kaggle
 
-#### Configuration
-
-| Setting | Value | Change it in |
-|---|---|---|
-| Rows | 50 | `MAX_ROWS` in `main.ipynb`, `None` for the full dataset |
-| Driver memory | 12 GB | `EV_DRIVER_MEMORY` in `main.ipynb` |
-| Internet | On | Kaggle's notebook settings |
-| Accelerator | GPU, only used by XGBoost | Kaggle's notebook settings |
-
 #### Steps
 
 1. Upload `main.ipynb` and add [the dataset](https://www.kaggle.com/datasets/vishonika/ev-charging-transactions-south-korea-2021-22) as an input.
-2. Run all the cells, first as a quick check with 50 rows, then on the full dataset.
-3. Download the results as one zip from the notebook's output.
+2. Turn on Internet and choose a GPU in the notebook settings.
+3. Run all the cells, first as a quick check with 50 rows (`MAX_ROWS = 50`), then on the full dataset (`MAX_ROWS = None`).
+4. Download the results as one zip from the notebook's output.
 
 ### On Docker
 
