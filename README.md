@@ -50,7 +50,7 @@ The notebooks take the number of rows from `MAX_ROWS` in `src/config.py`. The fi
 | A | Basic: time, location and charger |
 | B | Basic + past charging history |
 
-Comparing A and B shows how much a user's past charging improves the predictions.
+Comparing A and B shows how much a user's past charging improves the predictions. A bootstrap over the test users gives a 95% interval for the difference (`history_effect.csv`). If the interval includes 0, the difference could be chance.
 
 ## Limitations
 

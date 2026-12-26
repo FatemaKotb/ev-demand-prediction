@@ -10,6 +10,7 @@ from src.train import BASELINES, STACK, run_id
 
 MODEL_ORDER = ["Linear Regression", "Regression Tree", "Random Forest",
                "Gradient Boosting", "XGBoost", STACK]
+BOOTSTRAP_DRAWS = 1000
 
 
 def load_predictions(spark: SparkSession, max_rows=config.MAX_ROWS) -> DataFrame:
@@ -83,6 +84,42 @@ def score_by_history(predictions: DataFrame, winner: pd.Series) -> pd.DataFrame:
     """Test scores for users with and without earlier sessions."""
     chosen = pick(predictions, winner)
     return score(chosen, by=("feature_set", "model", "has_history"))
+
+
+def history_effect(spark: SparkSession, predictions: DataFrame) -> pd.DataFrame:
+    """Change in test RMSE when history is added, with a 95% interval from a bootstrap.
+
+    Each draw picks as many test users as there are, with replacement, and
+    scores both experiments on the sessions of those users. Whole users are
+    drawn because the sessions of one user are alike.
+    """
+    basic, history = FEATURE_SETS
+    users = load_splits(spark)[2].select("SessionID", "UserID")
+    error = F.col("Demand") - F.col("prediction")
+    sums = (
+        predictions.filter((F.col("split") == "test") & F.col("feature_set").isin(basic, history))
+        .join(users, "SessionID").groupBy("UserID", "feature_set", "model")
+        .agg(F.sum(error * error).alias("squared"), F.count("*").alias("sessions"))
+        .toPandas()
+    )
+    squared = sums.pivot(index="UserID", columns=["model", "feature_set"], values="squared").sort_index()
+    sessions = sums.groupby("UserID")["sessions"].first().sort_index().to_numpy()
+    count = len(sessions)
+    # How often each user is picked in each draw. Every model sees the same draws.
+    picks = np.random.default_rng(config.SEED).multinomial(count, np.full(count, 1 / count), BOOTSTRAP_DRAWS)
+
+    rows = []
+    for model in MODEL_ORDER:
+        if (model, basic) not in squared or (model, history) not in squared:
+            continue
+        a, b = squared[(model, basic)].to_numpy(), squared[(model, history)].to_numpy()
+        rmse_a, rmse_b = np.sqrt(a.sum() / sessions.sum()), np.sqrt(b.sum() / sessions.sum())
+        draws = np.sqrt(picks @ b / (picks @ sessions)) - np.sqrt(picks @ a / (picks @ sessions))
+        # One user gives the same draw every time, so there is no interval.
+        low, high = np.percentile(draws, [2.5, 97.5]) if count > 1 else (np.nan, np.nan)
+        rows.append({"model": model, "rmse_basic": rmse_a, "rmse_history": rmse_b,
+                     "change": rmse_b - rmse_a, "low_95": low, "high_95": high})
+    return pd.DataFrame(rows, columns=["model", "rmse_basic", "rmse_history", "change", "low_95", "high_95"])
 
 
 def plot_models(scores: pd.DataFrame):
@@ -245,6 +282,7 @@ def run(spark: SparkSession, max_rows=config.MAX_ROWS) -> dict:
     plot_error_by_size(predictions, winner)
     plot_error_by_history(spark, predictions, winner)
     history = score_by_history(predictions, winner)
+    effect = report.save_table(history_effect(spark, predictions), "history_effect")
     save_predictions(spark, predictions)
     report.save_table(scores.assign(best_on_validation=(scores[["feature_set", "model"]] == winner).all(axis=1)), "scores")
     for metric in ("mae", "r2"):
@@ -254,4 +292,4 @@ def run(spark: SparkSession, max_rows=config.MAX_ROWS) -> dict:
     report.write_report(max_rows, f"Best model on validation: {winner['model']} with {winner['feature_set']}. "
                                   f"Test RMSE {test['rmse']:.2f} kWh, MAE {test['mae']:.2f} kWh, R2 {test['r2']:.3f}")
     predictions.unpersist()
-    return {"scores": scores, "winner": winner, "by_history": history}
+    return {"scores": scores, "winner": winner, "by_history": history, "history_effect": effect}

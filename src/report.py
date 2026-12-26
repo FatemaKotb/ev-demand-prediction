@@ -24,6 +24,7 @@ SECTIONS = {
     "08_model_comparison": "Figure 8: test RMSE (kWh)",
     "test_mae": "Test MAE (kWh)",
     "test_r2": "Test R2",
+    "history_effect": "Change in test RMSE when history is added (kWh, 95% interval from a bootstrap over users)",
     "09_overfitting": "Figure 9: training and validation RMSE (kWh)",
     "best_model_by_history": "Best model on the test set, by whether the user has earlier sessions",
     "10_input_importance": "Figure 10: input importance of the best model (%)",
