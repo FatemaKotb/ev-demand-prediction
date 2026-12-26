@@ -3,5 +3,5 @@ xgboost>=3.0
 scikit-learn
 pandas>=2.2,<3
 pyarrow
-matplotlib
+matplotlib>=3.10
 jupyter
