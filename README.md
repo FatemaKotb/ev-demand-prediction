@@ -64,8 +64,8 @@ Two simple guesses without any model: the average energy of past sessions, and t
 
 | Baseline | RMSE | MAE | R² |
 |---|---|---|---|
-| Mean energy | | | |
-| User's past average | | | |
+| Mean energy | 13.91 | 10.93 | 0.000 |
+| User's past average | 11.06 | 7.79 | 0.367 |
 
 ### A: basic inputs
 
@@ -73,12 +73,12 @@ The models only know the time, the location and the charger. They know nothing a
 
 | Model | RMSE | MAE | R² |
 |---|---|---|---|
-| Linear Regression | | | |
-| Regression Tree | | | |
-| Random Forest | | | |
-| Gradient Boosting | | | |
-| XGBoost | | | |
-| Stacking | | | |
+| Linear Regression | 13.27 | 10.16 | 0.090 |
+| Regression Tree | 13.11 | 9.85 | 0.111 |
+| Random Forest | 13.00 | 9.82 | 0.127 |
+| Gradient Boosting | 13.07 | 9.84 | 0.117 |
+| XGBoost | **12.98** | **9.78** | **0.129** |
+| Stacking | **12.98** | 9.82 | **0.129** |
 
 ### B: basic inputs and charging history
 
@@ -86,12 +86,12 @@ The same models also know the user's earlier sessions, such as how many there we
 
 | Model | RMSE | MAE | R² |
 |---|---|---|---|
-| Linear Regression | | | |
-| Regression Tree | | | |
-| Random Forest | | | |
-| Gradient Boosting | | | |
-| XGBoost | | | |
-| Stacking | | | |
+| Linear Regression | 10.72 | 7.73 | 0.405 |
+| Regression Tree | 10.52 | 7.47 | 0.428 |
+| Random Forest | 10.16 | 7.19 | 0.467 |
+| Gradient Boosting | 10.23 | 7.24 | 0.459 |
+| XGBoost | 10.14 | **7.13** | 0.469 |
+| Stacking | **10.11** | **7.13** | **0.471** |
 
 ## Credits
 
