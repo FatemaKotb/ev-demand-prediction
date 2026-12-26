@@ -56,6 +56,7 @@ Comparing A and B shows how much a user's past charging improves the predictions
 
 - **Identified users only:** 31,553 of the 72,856 sessions (43%) share user ID 0, which covers non-members and members of other companies. They have no individual history, so they are left out, and the results do not apply to them.
 - **One operator, one country, one year:** other places and years may differ.
+- **One time split:** the test set covers only 18 August to 30 September 2022, so the results may differ in other months.
 
 ## Results
 
