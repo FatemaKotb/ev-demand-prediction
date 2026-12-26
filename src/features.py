@@ -94,7 +94,7 @@ def split_by_time(df: DataFrame) -> tuple[DataFrame, DataFrame, DataFrame]:
 
 
 def plot_growth(train: DataFrame, validation: DataFrame, test: DataFrame):
-    """Figure 5: sessions per month, with the dates where the data is split."""
+    """Figure 5: sessions per month in each split, with the dates where the data is split."""
     parts = {"Training": train, "Validation": validation, "Test": test}
     months = pd.concat([
         part.groupBy(F.date_format("StartDatetime", "yyyy-MM").alias("month")).count().toPandas()
@@ -112,7 +112,11 @@ def plot_growth(train: DataFrame, validation: DataFrame, test: DataFrame):
 
     total = table.sum(axis=1)
     fig, ax = plt.subplots(figsize=plots.WIDE)
-    ax.bar(range(len(table)), total, width=0.75, color=plots.PLAIN)
+    bottom = 0
+    for name, color in plots.SPLITS.items():
+        ax.bar(range(len(table)), table[name], width=0.75, bottom=bottom, color=color,
+               edgecolor="white", linewidth=0.8, label=name)
+        bottom = bottom + table[name]
     ax.set_ylim(0, total.max() * 1.18)
     edges = [-0.5]
     for part in (validation, test):
@@ -124,8 +128,9 @@ def plot_growth(train: DataFrame, validation: DataFrame, test: DataFrame):
         ax.text((left + right) / 2, total.max() * 1.1, name, ha="center", fontsize=9)
     ax.set_xticks(range(len(table)), [m.strftime("%b\n%Y" if i == 0 or m.month == 1 else "%b")
                                       for i, m in enumerate(table.index)])
-    ax.set(title="Sessions per month and the time split", xlabel="Month", ylabel="Sessions")
+    ax.set(title="Figure 5: Sessions per month and the time split", xlabel="Month", ylabel="Sessions")
     ax.grid(axis="y")
+    fig.legend(*ax.get_legend_handles_labels(), loc="outside lower center", ncols=3)
     return plots.save(fig, "05_sessions_by_month", table.rename_axis("month").reset_index())
 
 
@@ -136,7 +141,7 @@ def plot_history(train: DataFrame):
     top = float(points.max().max()) if len(points) else 1.0
     correlation = float(points.corr().iloc[0, 1])
     plots.density(ax, points["avg_past_demand"], points["Demand"], top)
-    ax.set(title=f"Past average and next session (correlation {correlation:.2f})",
+    ax.set(title=f"Figure 7: Past average and next session (correlation {correlation:.2f})",
            xlabel="User's average past energy (kWh)", ylabel="Energy of the next session (kWh)")
     numbers = pd.DataFrame([{"training sessions with history": len(points), "correlation": correlation}])
     return plots.save(fig, "07_history_and_energy", numbers)

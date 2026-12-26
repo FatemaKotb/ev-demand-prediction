@@ -7,14 +7,16 @@ from matplotlib.colors import LinearSegmentedColormap
 
 from src import config, report
 
-# Every colour has one meaning in all figures. The experiment colours were
-# checked for colour-blind readers, and each experiment also has its own marker.
+# Every colour has one meaning in all figures. The experiment and split
+# colours were checked for colour-blind readers, and each experiment also has its
+# own marker.
 PLAIN = "#257de0"
 CHARGERS = {"0": "#84b9f3", "1": "#0f4a96"}
 EXPERIMENTS = {
     "A basic": ("#6a4ce2", "o"),
     "B basic + history": ("#00a888", "^"),
 }
+SPLITS = {"Training": "#257de0", "Validation": "#d97a00", "Test": "#a8326e"}
 INK, MUTED, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 DENSITY = LinearSegmentedColormap.from_list("density", ["#cce3fd", "#257de0", "#0e3d7e"])
 
@@ -74,6 +76,11 @@ def save(fig, name: str, numbers: pd.DataFrame | None = None):
     return fig
 
 
+def figure_title(fig, text: str) -> None:
+    """One title above all panels, in the style of the other titles."""
+    fig.suptitle(text, x=0.01, ha="left", fontsize=11, fontweight="bold", color=INK)
+
+
 def density(ax, x, y, top: float) -> None:
     """Hexagon density plot with a diagonal line."""
     cells = ax.hexbin(x, y, gridsize=32, extent=(0, top, 0, top), mincnt=1,
@@ -91,4 +98,4 @@ def experiment_legend(fig, names, **extra) -> None:
         for n in names
     ]
     handles += [plt.Line2D([], [], label=label, **style) for label, style in extra.items()]
-    fig.legend(handles=handles, loc="outside lower center", ncols=3)
+    fig.legend(handles=handles, loc="outside lower center", ncols=2)

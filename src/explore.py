@@ -47,13 +47,15 @@ def plot_energy(df: DataFrame, bin_kwh: int = 2):
     for ax, (kind, color) in zip(axes, plots.CHARGERS.items()):
         part = bins[bins["ChargerType"] == kind]
         ax.bar(part["kwh"], part["share"], width=bin_kwh * 0.9, align="edge", color=color)
-        ax.set(title=f"{plots.CHARGER_NAMES[kind]} ({part['count'].sum():,} sessions)", ylabel="Sessions (%)")
+        ax.set_title(f"{plots.CHARGER_NAMES[kind]} ({part['count'].sum():,} sessions)", fontsize=10)
+        ax.set_ylabel("Sessions (%)")
         if kind in medians.index:
             median = medians.loc[kind, "median"]
             ax.axvline(median, color=plots.INK, linewidth=1, linestyle="--")
             ax.annotate(f"median {median:.1f} kWh", (median, 1), xycoords=("data", "axes fraction"),
                         xytext=(5, -4), textcoords="offset points", va="top", fontsize=9)
         ax.grid(axis="y")
+    plots.figure_title(fig, "Figure 1: Energy by charger type")
     axes[1].set(xlabel="Energy per session (kWh)")
     axes[1].set_xlim(left=0)
     return plots.save(fig, "01_energy_by_charger_type", bins)
@@ -66,7 +68,7 @@ def plot_energy_by_hour(df: DataFrame):
     ax.fill_between(hours["hour"], hours["p25"], hours["p75"], color=plots.PLAIN, alpha=0.18,
                     linewidth=0, label="Middle 50% of sessions")
     ax.plot(hours["hour"], hours["median"], color=plots.PLAIN, marker="o", markersize=4, label="Median")
-    ax.set(title="Energy by plug-in hour", xlabel="Plug-in hour", ylabel="Energy per session (kWh)",
+    ax.set(title="Figure 2: Energy by plug-in hour", xlabel="Plug-in hour", ylabel="Energy per session (kWh)",
            xticks=range(0, 24, 3))
     ax.set_ylim(bottom=0)
     ax.grid(axis="y")
@@ -87,7 +89,7 @@ def plot_energy_by_location(df: DataFrame):
            boxprops={"facecolor": plots.PLAIN, "edgecolor": "none", "alpha": 0.45},
            medianprops={"color": plots.INK, "linewidth": 2}, capprops={"linewidth": 0},
            whiskerprops={"color": plots.PLAIN, "linewidth": 1.5})
-    ax.set(title="Energy by location (sessions in brackets)",
+    ax.set(title="Figure 3: Energy by location (sessions in brackets)",
            xlabel="Energy per session (kWh). Box: middle 50%, whiskers: 5% to 95%")
     ax.set_xlim(left=0)
     ax.grid(axis="x")
@@ -106,7 +108,7 @@ def plot_charging_times(df: DataFrame):
     cells = ax.pcolormesh(range(24), range(7), grid.to_numpy(), cmap=plots.DENSITY, edgecolors="white",
                           linewidth=1, vmin=0)
     ax.invert_yaxis()
-    ax.set(title="When people plug in", xlabel="Plug-in hour", ylabel="Weekday", xticks=range(0, 24, 3))
+    ax.set(title="Figure 4: When people plug in", xlabel="Plug-in hour", ylabel="Weekday", xticks=range(0, 24, 3))
     ax.set_yticks(range(7), ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])
     ax.tick_params(length=0)
     ax.spines[:].set_visible(False)
@@ -124,8 +126,9 @@ def plot_sessions_per_user(df: DataFrame):
     fig, ax = plt.subplots(figsize=plots.WIDE)
     bars = ax.bar(bins["sessions"], bins["users"], width=0.75, color=plots.PLAIN)
     ax.bar_label(bars, labels=[f"{n:,}" for n in bins["users"]], padding=2, fontsize=9, color=plots.MUTED)
-    ax.set(title="Sessions per user", xlabel="Sessions per user (each bar covers twice the range of the last)",
+    ax.set(title="Figure 6: Sessions per user", xlabel="Sessions per user (each bar covers twice the range of the last)",
            ylabel="Users")
+    ax.tick_params(axis="x", rotation=30)
     ax.grid(axis="y")
     return plots.save(fig, "06_sessions_per_user", bins[["sessions", "users"]])
 
