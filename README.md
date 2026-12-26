@@ -34,13 +34,38 @@ Open `main.ipynb` and run its cells in order. `MAX_ROWS = 50` under "Settings" i
 
 ### On a Spark cluster
 
-With Docker, a master and two workers run on one computer. Save the dataset as `data/raw/ChargingRecords.csv` first. The cluster runs `main.py`, which has the same stages as the notebook.
+Docker runs a small cluster on one computer: a master and two workers. It uses `main.py`, which has the same stages as the notebook.
 
-```bash
-docker compose up -d --build     # start the cluster, listed at http://localhost:8080
-docker compose run --rm driver   # quick check, add --full for the full dataset
-docker compose down              # stop the cluster
-```
+**Configuration**, in `compose.yaml`:
+
+| Setting | Value | Change it in |
+|---|---|---|
+| Workers | 2 | `replicas` |
+| Cores per worker | 2 | `--cores` |
+| Memory per worker | 2 GB | `--memory` and `--executor-memory` |
+| Driver memory | 2 GB | `--driver-memory` |
+
+**Steps**
+
+1. Save the dataset as `data/raw/ChargingRecords.csv`.
+2. Start the cluster. The workers are listed at http://localhost:8080.
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+3. Run the project, first as a quick check with 50 rows, then on the full dataset.
+
+   ```bash
+   docker compose run --rm driver
+   docker compose run --rm driver --full
+   ```
+
+4. Stop the cluster.
+
+   ```bash
+   docker compose down
+   ```
 
 ## Results
 
