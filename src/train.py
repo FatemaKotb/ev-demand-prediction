@@ -200,7 +200,10 @@ def coefficients(model, scaler, data: DataFrame) -> list[dict]:
 
 
 def stack(on_validation: dict, on_test: dict):
-    """Learn how much to trust each model from validation, then apply it to test.
+    """Learn how to combine the models from validation, then apply it to test.
+
+    A negative weight does not mean a bad model. The predictions are very alike,
+    so the weights use the small differences between them.
 
     The validation predictions come from folds: each part is predicted by weights
     learned on the other parts. That gives stacking a fair validation score.
