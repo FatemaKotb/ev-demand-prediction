@@ -41,6 +41,7 @@ The notebooks take the number of rows from `MAX_ROWS` in `src/config.py`. The fi
 - **Models:** Linear Regression, Regression Tree, Random Forest, Gradient Boosting, XGBoost, and stacking, which combines the other five.
 - **Baselines:** the mean energy, and the user's own past average.
 - **Choice of model:** by validation error only. Each finished model predicts the test set once, and those scores never influence a choice. Stacking gets its validation score from five folds of the validation set.
+- **Final models:** with the best parameters chosen, the model and its preprocessing are fitted again on training + validation, then predict the test set.
 
 ## Experiments
 

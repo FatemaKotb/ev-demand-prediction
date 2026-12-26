@@ -3,7 +3,7 @@
 For each feature set and model:
 1. fit every parameter combination on the training set,
 2. keep the one with the lowest validation RMSE,
-3. refit it on training + validation, then predict the test set once.
+3. refit it and the preprocessing on training + validation, then predict the test set once.
 """
 import json
 import logging
@@ -77,8 +77,8 @@ def make_models(quick: bool) -> dict:
     }
 
 
-def make_preprocessor(train: DataFrame, feature_set: str) -> Pipeline:
-    """Fill gaps, encode the categories and scale. Fitted on training data only."""
+def make_preprocessor(feature_set: str) -> Pipeline:
+    """Fill gaps, encode the categories and scale. Never fitted on test data."""
     numeric, categorical = features.FEATURE_SETS[feature_set]
     indexed = [f"{c}_index" for c in categorical]
     encoded = [f"{c}_vector" for c in categorical]
@@ -343,36 +343,41 @@ def run_experiment(spark: SparkSession, feature_set: str, max_rows=config.MAX_RO
         print(f"{feature_set}: {len(models) - len(todo)} of {len(models)} models already finished")
 
     if todo:
-        preprocessor = make_preprocessor(train, feature_set).fit(train)
+        # Tuning learns from training only. The final models also learn from
+        # validation, so their preprocessing is fitted again on both.
+        both = train.unionByName(validation)
+        tuning_steps = make_preprocessor(feature_set).fit(train)
+        final_steps = make_preprocessor(feature_set).fit(both)
         ready = {
-            name: preprocessor.transform(part)
+            name: steps.transform(part)
             .select(*KEYS, "raw_features", "features")
             .repartition(config.PARTITIONS, "SessionID").sortWithinPartitions("SessionID").cache()
-            for name, part in (("train", train), ("validation", validation), ("test", test))
+            for name, steps, part in (
+                ("train", tuning_steps, train), ("validation", tuning_steps, validation),
+                ("both", final_steps, both), ("test", final_steps, test),
+            )
         }
-        both = ready["train"].unionByName(ready["validation"]).coalesce(config.PARTITIONS).cache()
-        both.count()
         for name in todo:
             start = time.time()
             estimator, grid = models[name]
             model, params, error, trials = tune(estimator, grid, ready["train"], ready["validation"])
-            final = fit_model(estimator, both, params)
-            extra = {"importance": importance(final, name, ready["train"]), "trials": trials}
+            final = fit_model(estimator, ready["both"], params)
+            extra = {"importance": importance(final, name, ready["both"]), "trials": trials}
             if name == "Linear Regression":
-                extra["coefficients"] = coefficients(final, preprocessor.stages[-1], ready["train"])
+                extra["coefficients"] = coefficients(final, final_steps.stages[-1], ready["both"])
             seconds = round(time.time() - start, 1)
             save_model(
                 run, feature_set, name,
                 [label(predict(model, ready["train"]), feature_set, name, "train"),
                  label(predict(model, ready["validation"]), feature_set, name, "validation"),
                  label(predict(final, ready["test"]), feature_set, name, "test")],
-                PipelineModel(stages=[*preprocessor.stages, final]),
+                PipelineModel(stages=[*final_steps.stages, final]),
                 parameters=describe(params), validation_rmse=error, seconds=seconds,
                 trained_on=xgboost_device() if name == "XGBoost" else "CPU", **extra,
             )
             update_tables(run)
             log(f"{feature_set:<18} {name:<18} validation RMSE {error:6.2f}  ({seconds:.0f}s, saved)")
-        for cached in (*ready.values(), both):
+        for cached in ready.values():
             cached.unpersist()
 
     if todo or not checkpoints.find(run, feature_set, STACK):

@@ -9,7 +9,7 @@ from pathlib import Path
 from src import config
 
 # Has to go up when the way of training changes, so older models are trained again.
-VERSION = 3
+VERSION = 4
 
 
 def slug(text: str) -> str:
