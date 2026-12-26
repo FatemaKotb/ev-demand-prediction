@@ -25,10 +25,6 @@ requirements.txt           Python packages
 
 ## Running it
 
-Dataset: [EV Charging Transactions South Korea 2021-22](https://www.kaggle.com/datasets/vishonika/ev-charging-transactions-south-korea-2021-22).
-
-Start with `main.ipynb` on Kaggle. It also works on your own computer, and its first cell lists what to install there. Docker runs the same stages on a small Spark cluster.
-
 ### On Kaggle
 
 #### Configuration
@@ -42,7 +38,7 @@ Start with `main.ipynb` on Kaggle. It also works on your own computer, and its f
 
 #### Steps
 
-1. Upload `main.ipynb` and add the dataset as an input.
+1. Upload `main.ipynb` and add [the dataset](https://www.kaggle.com/datasets/vishonika/ev-charging-transactions-south-korea-2021-22) as an input.
 2. Run all the cells, first as a quick check with 50 rows, then on the full dataset.
 3. Download the results as one zip from the notebook's output.
 
@@ -59,7 +55,7 @@ Start with `main.ipynb` on Kaggle. It also works on your own computer, and its f
 
 #### Steps
 
-1. Save the dataset as `data/raw/ChargingRecords.csv`.
+1. Save [the dataset](https://www.kaggle.com/datasets/vishonika/ev-charging-transactions-south-korea-2021-22) as `data/raw/ChargingRecords.csv`.
 2. Start the cluster. The workers are listed at http://localhost:8080.
 
    ```bash
